@@ -1,0 +1,318 @@
+===============================
+COMPILED vs INTERPRETED LANGUAGES
+===============================
+
+Compiled Language:
+- Entire program translated before execution.
+- Produces machine/native code.
+- Usually faster.
+- Examples: C, C++, Rust, Go.
+
+Flow:
+Source Code → Compiler → Machine Code → CPU
+
+Advantages:
+- Fast execution
+- Better optimization
+- Direct hardware control
+
+Disadvantages:
+- Compilation time
+- Platform dependent
+- Harder debugging/memory management
+
+--------------------------------
+
+Interpreted Language:
+- Code executed during runtime.
+- Interpreter reads and runs code dynamically.
+- Usually slower but flexible.
+- Examples: Python, JavaScript, Ruby.
+
+Flow:
+Source Code → Interpreter → Execution
+
+Advantages:
+- Easier development
+- Portable
+- Easier debugging
+
+Disadvantages:
+- Runtime overhead
+- Slower execution
+- Needs interpreter installed
+
+--------------------------------
+
+Modern Reality:
+Most modern languages are hybrids:
+- bytecode
+- virtual machines
+- JIT compilation
+- runtime optimization
+
+Examples:
+Java:
+Source → Bytecode → JVM → JIT → Machine Code
+
+Python:
+Source → Bytecode (.pyc) → Python VM
+
+eBPF:
+C-like code → LLVM → eBPF bytecode → Verifier → Kernel/JIT
+
+
+================================
+IMPORTANT TERMS
+================================
+
+Machine Code:
+- Binary instructions directly executed by CPU.
+- CPU-specific.
+
+Assembly Language:
+- Human-readable representation of machine code.
+- Uses mnemonics like MOV, ADD.
+
+Compiler:
+- Translates source code into machine/native code or bytecode.
+
+Interpreter:
+- Executes code dynamically during runtime.
+
+Bytecode:
+- Intermediate representation between source code and machine code.
+- Portable across systems.
+- Examples:
+  - JVM bytecode
+  - Python bytecode
+  - eBPF bytecode
+
+Virtual Machine (VM):
+- Software environment that executes bytecode.
+- Examples:
+  - JVM
+  - Python VM
+
+Runtime:
+- Environment active while program runs.
+- Handles:
+  - memory
+  - GC
+  - threading
+  - exceptions
+
+JIT (Just-In-Time Compilation):
+- Compiles code during execution.
+- Optimizes frequently used code ("hotspots").
+- Gives near-native speed.
+
+Hotspot:
+- Frequently executed code region.
+- JIT prioritizes these.
+
+AOT (Ahead-of-Time Compilation):
+- Compilation before runtime.
+- Example:
+  C → executable
+
+LLVM:
+- Compiler infrastructure/framework.
+- Used by:
+  - Clang
+  - Rust
+  - Swift
+  - eBPF toolchains
+
+LLVM IR:
+- Intermediate Representation used internally by LLVM.
+- Platform-independent optimization layer.
+
+Verifier (eBPF):
+- Kernel safety checker for eBPF programs.
+- Prevents unsafe memory access/infinite loops.
+
+Native Code:
+- CPU-specific machine code executable directly by hardware.
+
+Linking:
+- Combines compiled code with libraries.
+
+Static Linking:
+- Library copied into executable.
+
+Dynamic Linking:
+- Shared libraries loaded during runtime.
+
+ABI (Application Binary Interface):
+- Binary-level rules for:
+  - calling conventions
+  - register usage
+  - memory layout
+
+Syscall:
+- Interface between user programs and kernel.
+
+Sandbox:
+- Restricted execution environment for safety.
+
+
+================================
+GARBAGE COLLECTION (GC)
+================================
+
+Garbage Collection:
+- Automatic cleanup of unused memory.
+- Removes unreachable objects.
+
+Goal:
+Prevent:
+- memory leaks
+- dangling pointers
+- manual free errors
+
+--------------------------------
+
+Manual Memory Management:
+(C, C++)
+- Programmer allocates/frees memory manually.
+
+Problems:
+- memory leaks
+- double free
+- dangling pointers
+- use-after-free
+- segfaults
+
+--------------------------------
+
+GC Languages:
+- Java
+- Python
+- Go
+- JavaScript
+- C#
+
+Non-GC Languages:
+- C
+- C++
+
+--------------------------------
+
+Reachability:
+GC decides whether objects are still accessible.
+
+Reachable:
+- still referenced
+- cannot delete
+
+Unreachable:
+- no references remain
+- safe to reclaim
+
+--------------------------------
+
+Reference Counting:
+- Each object stores number of references.
+- Deleted when count becomes 0.
+
+Problem:
+- circular references
+
+--------------------------------
+
+Mark-and-Sweep GC:
+1. Mark reachable objects
+2. Delete unmarked objects
+
+--------------------------------
+
+Generational GC:
+Observation:
+- Most objects die young.
+
+Memory split into:
+- young generation
+- old generation
+
+--------------------------------
+
+Concurrent GC:
+- GC runs while program still executes.
+- Reduces pause times.
+
+--------------------------------
+
+GC Tradeoffs:
+Advantages:
+- easier programming
+- fewer memory bugs
+
+Disadvantages:
+- runtime overhead
+- pause times
+- less memory control
+
+--------------------------------
+
+Why Kernels Avoid GC:
+- pause times dangerous
+- performance critical
+- deterministic memory needed
+
+
+================================
+MEMORY TERMS
+================================
+
+Heap Memory:
+- Dynamic memory region.
+- Objects allocated here.
+
+Stack Memory:
+- Stores function calls/local variables.
+- Faster, automatically managed.
+
+Memory Leak:
+- Memory allocated but never released.
+
+Dangling Pointer:
+- Pointer referencing freed memory.
+
+Use-after-free:
+- Accessing memory after it was freed.
+
+Memory Management:
+- Allocation + cleanup of program memory.
+
+
+================================
+TYPE SYSTEMS
+================================
+
+Static Typing:
+- Types checked before execution.
+- Examples:
+  C, C++, Java, Rust
+
+Dynamic Typing:
+- Types determined during runtime.
+- Examples:
+  Python, JavaScript
+
+
+================================
+BIG PICTURE FLOWS
+================================
+
+C:
+Source → Compiler → Native Machine Code
+
+Java:
+Source → Bytecode → JVM → JIT → Native Code
+
+Python:
+Source → Bytecode → Python VM
+
+eBPF:
+Source → LLVM → eBPF Bytecode → Verifier → Kernel/JIT

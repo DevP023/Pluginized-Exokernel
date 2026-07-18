@@ -1,0 +1,508 @@
+================================
+eBPF + HOOKS + TRACING FLOW
+================================
+
+
+================================
+1. WHY eBPF EXISTS
+================================
+
+Problem Before eBPF:
+- difficult kernel observability
+- required kernel modification/modules
+- unsafe and hard to maintain
+
+eBPF Solution:
+- safely run custom programs inside kernel
+- dynamic tracing without kernel modification
+
+Main Uses:
+- tracing
+- observability
+- networking
+- runtime security
+- performance monitoring
+
+
+================================
+2. WHAT eBPF ACTUALLY IS
+================================
+
+eBPF:
+- small sandboxed programs executed inside kernel.
+
+Important:
+eBPF programs do NOT run continuously.
+
+They are:
+- event-driven programs.
+
+Meaning:
+- they run ONLY when triggered by some event.
+
+
+================================
+3. WHAT HOOKS ARE
+================================
+
+Hook:
+- a control-flow interception point.
+
+Meaning:
+- execution temporarily diverts somewhere else.
+
+Simplest Definition:
+- a place where extra code can run during execution.
+
+Mental Model:
+Normal execution
+      ↓
+hook encountered
+      ↓
+extra logic executes
+      ↓
+normal execution resumes
+
+Without hooks:
+- eBPF programs would never execute.
+
+
+================================
+4. WHY HOOKS ARE NEEDED
+================================
+
+Hooks allow observation of:
+- syscalls
+- file operations
+- scheduling
+- networking
+- memory operations
+- security events
+
+Hooks determine:
+- WHEN eBPF runs
+- WHERE eBPF runs
+- WHAT data eBPF receives
+
+
+================================
+5. TYPES OF HOOKS
+================================
+
+Main Types:
+1. Tracepoints
+2. Kprobes
+3. Syscall hooks
+4. Uprobes
+5. Network hooks
+6. Security hooks
+
+
+================================
+6. TRACEPOINTS
+================================
+
+Tracepoint:
+- intentionally inserted tracing location in kernel source code.
+
+Kernel developers manually add them.
+
+Conceptual Example:
+
+void scheduler() {
+
+    TRACEPOINT(sched_switch);
+
+    actual logic
+}
+
+Meaning:
+“If tracing listeners exist, run them here.”
+
+Properties:
+- stable
+- officially supported
+- version-friendly
+- safer
+
+Why Stable:
+- intentionally maintained by kernel developers.
+
+Examples:
+- sched_switch
+- sys_enter_open
+- sys_exit_read
+
+Physical Mechanism:
+- pre-inserted callback/instrumentation code exists in kernel source.
+
+
+================================
+7. KPROBES
+================================
+
+Kprobe:
+- dynamically attaches to arbitrary kernel functions/instructions.
+
+Unlike tracepoints:
+- kernel developers did NOT explicitly prepare these locations.
+
+Physical Mechanism:
+- kernel patches machine instructions at runtime.
+
+Conceptual Example:
+
+Original:
+instruction A
+instruction B
+instruction C
+
+After kprobe:
+instruction A
+BREAKPOINT
+instruction C
+
+When CPU hits breakpoint:
+- kernel intercepts execution
+- eBPF/tracing logic executes
+- execution resumes
+
+Properties:
+- extremely flexible
+- can hook almost anywhere
+- fragile across kernel versions
+
+Why Fragile:
+- depends on internal kernel implementation/functions.
+
+
+================================
+8. KRETPROBES
+================================
+
+Kretprobe:
+- runs when function RETURNS.
+
+Used For:
+- measuring latency
+- capturing return values
+- success/failure detection
+
+
+================================
+9. SYSCALLS
+================================
+
+Syscall:
+- controlled entry point from userspace into kernel.
+
+Programs cannot directly access:
+- hardware
+- kernel memory
+- privileged operations
+
+So they request kernel services using syscalls.
+
+Examples:
+- open()
+- read()
+- write()
+- execve()
+- mprotect()
+
+
+================================
+10. HOW A SYSCALL WORKS
+================================
+
+Userspace Program
+       ↓
+libc wrapper
+       ↓
+CPU executes syscall instruction
+       ↓
+switch to kernel mode
+       ↓
+kernel syscall handler
+       ↓
+actual kernel work
+
+Special CPU instructions:
+- syscall
+- sysenter
+- int 0x80
+
+
+================================
+11. SYSCALL HOOKS
+================================
+
+Syscall hooks:
+- hooks around syscall entry/exit.
+
+Usually implemented using:
+- syscall tracepoints
+- raw tracepoints
+- kprobes on syscall handlers
+
+Conceptual Kernel Flow:
+
+handle_syscall() {
+
+    trace_sys_enter();
+
+    execute_real_syscall();
+
+    trace_sys_exit();
+}
+
+eBPF attaches to:
+- trace_sys_enter
+- trace_sys_exit
+
+Meaning:
+- syscall hooks are usually specialized tracepoints.
+
+Important:
+They are NOT a completely separate mechanism.
+
+
+================================
+12. DIFFERENCE:
+TRACEPOINT vs KPROBE vs SYSCALL HOOK
+================================
+
+Tracepoint:
+- official built-in instrumentation point.
+
+Kprobe:
+- dynamically patches arbitrary kernel code.
+
+Syscall Hook:
+- usually syscall-specific tracepoints around kernel entry/exit.
+
+
+================================
+13. USER MODE vs KERNEL MODE
+================================
+
+User Mode:
+- restricted execution mode for applications.
+
+Kernel Mode:
+- privileged execution mode.
+
+Syscalls:
+- controlled transitions from user mode to kernel mode.
+
+
+================================
+14. UPROBES
+================================
+
+Uprobe:
+- like kprobe but for userspace programs.
+
+Can trace:
+- malloc()
+- Python functions
+- userspace libraries
+
+Useful for:
+- application tracing without modifying apps.
+
+
+================================
+15. NETWORK HOOKS
+================================
+
+eBPF can hook into:
+- packet receive
+- packet transmit
+- sockets
+- traffic control
+
+XDP:
+- ultra-fast early packet processing hook.
+
+Used for:
+- firewalls
+- packet filtering
+- DDoS mitigation
+- load balancing
+
+
+================================
+16. SECURITY HOOKS
+================================
+
+LSM Hooks:
+- Linux Security Module hooks.
+
+Used for:
+- runtime security
+- access control
+- intrusion detection
+
+Tracee heavily uses security-oriented hooks.
+
+
+================================
+17. WHAT DATA HOOKS PROVIDE
+================================
+
+Depending on hook type:
+eBPF can access:
+- syscall arguments
+- process IDs
+- filenames
+- packet data
+- memory addresses
+- container metadata
+
+
+================================
+18. BTF (BPF TYPE FORMAT)
+================================
+
+BTF:
+- kernel type metadata format.
+
+Contains:
+- structure layouts
+- type information
+- symbol/type relationships
+
+Examples:
+- task_struct
+- inode
+- sock
+- file
+
+Important:
+BTF does NOT contain “hook locations”.
+
+Instead:
+BTF helps eBPF understand kernel memory structures safely.
+
+
+================================
+19. WHY BTF IS IMPORTANT
+================================
+
+Without BTF:
+- kernel memory is raw bytes.
+
+With BTF:
+- kernel structures become understandable.
+
+Enables:
+- safer tracing
+- portable eBPF programs
+- kernel-version compatibility
+
+
+================================
+20. CO-RE
+================================
+
+CO-RE:
+Compile Once Run Everywhere
+
+Problem:
+- kernel structures differ across versions.
+
+Solution:
+- BTF allows eBPF programs to adapt dynamically.
+
+Result:
+- same eBPF program works across kernels.
+
+
+================================
+21. VERIFIER
+================================
+
+Verifier:
+- kernel safety checker for eBPF programs.
+
+Checks:
+- invalid memory access
+- unsafe behavior
+- infinite loops
+
+Without verifier:
+- eBPF would be dangerous.
+
+
+================================
+22. TRACEE FLOW
+================================
+
+Example:
+Process calls:
+mprotect()
+
+Flow:
+
+userspace process
+       ↓
+syscall enters kernel
+       ↓
+hook triggered
+       ↓
+eBPF program executes
+       ↓
+Tracee analyzes event
+       ↓
+JSON security event generated
+
+Example Detection:
+- dynamic_code_loading
+
+Meaning:
+- process changed memory permissions to executable.
+
+
+================================
+23. JIT CONNECTION
+================================
+
+JIT:
+- generates machine code during runtime.
+
+Typical Flow:
+1. allocate writable memory
+2. generate code
+3. mark memory executable
+4. execute generated code
+
+This often triggers:
+- executable memory alerts
+- mprotect tracing events
+
+
+================================
+24. MOST IMPORTANT MENTAL MODEL
+================================
+
+eBPF:
+- programmable kernel-side logic.
+
+Hooks:
+- places/events where that logic executes.
+
+Tracepoints:
+- officially inserted tracing locations.
+
+Kprobes:
+- dynamically patched interception points.
+
+Syscall Hooks:
+- tracing around userspace ↔ kernel transitions.
+
+BTF:
+- metadata describing kernel structures/types.
+
+Verifier:
+- safety system preventing dangerous eBPF execution.

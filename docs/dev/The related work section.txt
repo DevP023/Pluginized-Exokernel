@@ -1,0 +1,71 @@
+#Enabling eBPF 
+    found out that eBPF is by default enabled in latest linux kernels, checked using the "grep BPF /boot/config-$(uname -r)" command
+    
+#Checking the working of eBPF
+    installed docker
+    ran the tool using docker
+    ran into a bind mount error
+    fixed the error by adding "-v /etc/os-release:/etc/os-release-host:ro" command as suggested by terminal
+    ran into missing kernel BTF (BPF Type Format) error
+    	error message: libbpf: kernel BTF is missing at '/sys/kernel/btf/vmlinux' failed to load BPF object as the kernel was not compiled with BTF support so recompiled the kernel with BTF enabled(took considerably longer time than usual)
+    	after recompiling the kernel, executed tracee successfully using docker
+    	
+readme format notes
+eBPF works similar to java
+Q-why do we need to know about hook points and where they are
+Q-understand the output of the tracee 
+Q-assignment 2, q7 onwards
+Q-Debugging using GDB and eBPF
+use hook points and eBPF to debug a userspace program 
+
+-kgdb
+-report structure making
+-eBPF on a userspace program
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    	
+    
+    

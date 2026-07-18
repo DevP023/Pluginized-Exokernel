@@ -1,0 +1,578 @@
+# Linux Kernel Compilation with Debug Information and GDB Debugging Log
+
+## Objective
+
+Compile a custom Linux kernel with debug information enabled and verify kernel debugging using GDB and QEMU.
+
+---
+
+## Environment
+
+### Host Machine
+
+* Ubuntu host system
+* QEMU installed
+
+### Guest VM
+
+* Ubuntu 24.04
+* Linux kernel source tree located in:
+  ~/linux
+
+---
+
+## Initial Build Verification
+
+Attempted to inspect the generated kernel image.
+
+Command:
+
+file arch/x86_64/boot/bz_Image
+
+Result:
+
+arch/x86_64/boot/bz_Image: No such file or directory
+
+Cause:
+
+* Incorrect path used
+* Incorrect filename used
+
+Correct kernel image path:
+
+arch/x86/boot/bzImage
+
+---
+
+## Verification of Existing Kernel Build
+
+Command:
+
+file vmlinux
+
+Output indicated:
+
+* ELF 64-bit executable
+* x86-64 architecture
+* not stripped
+
+Observation:
+
+* Presence of symbols could be confirmed
+* Full debug information was not present
+
+---
+
+## Checking Kernel Debug Configuration
+
+Command:
+
+grep CONFIG_DEBUG_INFO .config
+
+Observation:
+
+Kernel was configured without debug information.
+
+---
+
+## Enabling Debug Information
+
+Opened kernel configuration menu:
+
+make menuconfig
+
+Navigation:
+
+Kernel hacking
+→ Compile-time checks and compiler options
+→ Debug information
+
+Previous selection:
+
+Disable debug information
+
+Changed selection to:
+
+Generate DWARF Version 5 debuginfo
+
+Resulting configuration:
+
+CONFIG_DEBUG_INFO=y
+CONFIG_DEBUG_INFO_DWARF5=y
+
+---
+
+## Recompiling Kernel
+
+Configuration used:
+
+CONFIG_DEBUG_INFO=y
+CONFIG_DEBUG_INFO_DWARF5=y
+
+Build command:
+
+make -j$(nproc)
+
+Note:
+
+* nproc inside the VM correctly returned the number of vCPUs assigned to the VM.
+* No manual CPU count was required.
+
+---
+
+## Build Completion
+
+Final build output:
+
+BUILD arch/x86/boot/bzImage
+
+Kernel: arch/x86/boot/bzImage is ready (#2)
+
+Result:
+
+* Compilation successful
+* Debug-enabled kernel generated
+
+Generated files:
+
+vmlinux
+arch/x86/boot/bzImage
+
+---
+
+## Goal: Kernel Debugging with GDB
+
+Objective:
+
+Attach GDB to a running kernel instance and hit a breakpoint inside kernel source code.
+
+---
+
+## Launching QEMU for Debugging
+
+Executed inside VM.
+
+Terminal 1:
+
+qemu-system-x86_64 
+-kernel arch/x86/boot/bzImage 
+-append "nokaslr" 
+-nographic 
+-s -S
+
+Purpose:
+
+-s
+Starts GDB server on TCP port 1234
+
+-S
+Halts CPU until debugger attaches
+
+nokaslr
+Disables kernel address randomization
+
+Observation:
+
+Terminal appeared frozen.
+
+Expected behavior because CPU waits for debugger.
+
+---
+
+## Launching GDB
+
+Opened second terminal.
+
+Command:
+
+gdb vmlinux
+
+Output:
+
+Reading symbols from vmlinux...
+
+Observation:
+
+Debug symbols loaded successfully.
+
+---
+
+## Connecting GDB to QEMU
+
+Command:
+
+target remote localhost:1234
+
+Output:
+
+Remote debugging using localhost:1234
+0x000000000000fff0 in ?? ()
+
+Observation:
+
+CPU was currently at reset vector.
+
+Reason:
+
+Kernel had not yet reached symbolized code.
+
+---
+
+## Verifying Symbol Availability
+
+Command:
+
+info functions start_kernel
+
+Output contained:
+
+File init/main.c:
+1017: void start_kernel(void);
+
+Observation:
+
+GDB successfully resolved kernel symbols from debug information.
+
+---
+
+## Setting Breakpoint
+
+Command:
+
+b start_kernel
+
+Output:
+
+Breakpoint 1 at ...
+file init/main.c
+
+Observation:
+
+Breakpoint successfully registered.
+
+---
+
+## Running Kernel
+
+Command:
+
+c
+
+Result:
+
+Execution continued.
+
+Breakpoint eventually triggered.
+
+---
+
+## Successful Kernel Debugging
+
+GDB stopped inside:
+
+start_kernel()
+
+Source code from:
+
+init/main.c
+
+was displayed directly inside GDB.
+
+Verification achieved:
+
+* Custom kernel compiled
+* DWARF debug information present
+* Symbols loaded correctly
+* GDB attached successfully
+* Breakpoint triggered
+* Kernel source visible
+
+---
+
+## Backtrace Inspection
+
+Command:
+
+bt
+
+Observed:
+
+#0 start_kernel()
+#1 x86_64_start_reservations()
+#2 x86_64_start_kernel()
+#3 secondary_startup_64()
+
+Additional lower stack frames showed:
+
+?? ()
+
+Reason:
+
+Very early boot stage.
+Stack and memory mappings were not fully initialized.
+GDB could not reliably interpret deeper frames.
+
+This behavior was expected.
+
+---
+
+## Key Commands Used
+
+### Verify Debug Configuration
+
+grep CONFIG_DEBUG_INFO .config
+
+### Compile Kernel
+
+make -j$(nproc)
+
+### Start QEMU Debug Server
+
+qemu-system-x86_64 
+-kernel arch/x86/boot/bzImage 
+-append "nokaslr" 
+-nographic 
+-s -S
+
+### Launch GDB
+
+gdb vmlinux
+
+### Attach to QEMU
+
+target remote localhost:1234
+
+### Find Kernel Symbols
+
+info functions start_kernel
+
+### Set Breakpoint
+
+b start_kernel
+
+### Continue Execution
+
+c
+
+### Display Source
+
+list
+
+### Display Backtrace
+
+bt
+
+### Display Local Variables
+
+info locals
+
+---
+
+## Final Outcome
+
+Successfully compiled Linux kernel with DWARF5 debug information enabled and verified kernel debugging through GDB by attaching to a QEMU instance and halting execution at start_kernel() while viewing source-level kernel code.
+--------------------------------------------------------------------------------------------------------------------------------------# Enabling KGDB Support in Linux Kernel
+
+## Objective
+
+Enable Kernel GNU Debugger (KGDB) support in the custom Linux kernel to allow the kernel to act as a debugging target for an external GDB instance.
+
+---
+
+## Initial Configuration Verification
+
+Checked whether KGDB support was already enabled.
+
+Command:
+
+```bash
+grep KGDB .config
+```
+
+Output:
+
+```text
+CONFIG_HAVE_ARCH_KGDB=y
+# CONFIG_KGDB is not set
+```
+
+Observation:
+
+* Architecture supports KGDB.
+* KGDB functionality was disabled.
+
+---
+
+## Verification of Related Debugging Options
+
+Command:
+
+```bash
+grep -E "KGDB|MAGIC_SYSRQ|FRAME_POINTER" .config
+```
+
+Output:
+
+```text
+CONFIG_SCHED_OMIT_FRAME_POINTER=y
+CONFIG_MAGIC_SYSRQ=y
+CONFIG_MAGIC_SYSRQ_DEFAULT_ENABLE=0x1
+CONFIG_MAGIC_SYSRQ_SERIAL=y
+CONFIG_MAGIC_SYSRQ_SERIAL_SEQUENCE=""
+CONFIG_HAVE_ARCH_KGDB=y
+# CONFIG_KGDB is not set
+# CONFIG_UNWINDER_FRAME_POINTER is not set
+```
+
+Observations:
+
+* Magic SysRq support already enabled.
+* Architecture provides KGDB support.
+* Frame pointer unwinder not enabled.
+* KGDB disabled.
+
+---
+
+## Opening Kernel Configuration Menu
+
+Command:
+
+```bash
+make menuconfig
+```
+
+Navigation:
+
+```text
+Kernel hacking
+ └── Kernel debugging
+```
+
+---
+
+## Enabling KGDB
+
+Located option:
+
+```text
+KGDB: kernel debugger
+```
+
+Enabled:
+
+```text
+[*] KGDB: kernel debugger
+```
+
+Resulting configuration:
+
+```text
+CONFIG_KGDB=y
+```
+
+---
+
+## Enabling KGDB Serial Console Support
+
+Located option:
+
+```text
+KGDB: use kgdb over the serial console
+```
+
+Enabled:
+
+```text
+[*] KGDB: use kgdb over the serial console
+```
+
+Resulting configuration:
+
+```text
+CONFIG_KGDB_SERIAL_CONSOLE=y
+```
+
+---
+
+## Saving Configuration
+
+Saved updated `.config` from menuconfig.
+
+---
+
+## Rebuilding Kernel
+
+Command:
+
+```bash
+make -j$(nproc)
+```
+
+Observation:
+
+* Incremental rebuild performed successfully.
+* Existing debug information configuration retained.
+
+Build completed successfully with output:
+
+```text
+Kernel: arch/x86/boot/bzImage is ready (#3)
+```
+
+---
+
+## Post-Build Verification
+
+Command:
+
+```bash
+grep -E "CONFIG_KGDB|CONFIG_KGDB_SERIAL_CONSOLE|CONFIG_MAGIC_SYSRQ|CONFIG_DEBUG_INFO" .config
+```
+
+Output:
+
+```text
+CONFIG_DEBUG_INFO=y
+CONFIG_DEBUG_INFO_DWARF5=y
+
+CONFIG_MAGIC_SYSRQ=y
+CONFIG_MAGIC_SYSRQ_DEFAULT_ENABLE=0x1
+CONFIG_MAGIC_SYSRQ_SERIAL=y
+
+CONFIG_KGDB=y
+CONFIG_KGDB_HONOUR_BLOCKLIST=y
+CONFIG_KGDB_SERIAL_CONSOLE=y
+```
+
+---
+
+## Result
+
+Successfully enabled KGDB support in the custom Linux kernel.
+
+Verified:
+
+```text
+CONFIG_KGDB=y
+CONFIG_KGDB_SERIAL_CONSOLE=y
+CONFIG_MAGIC_SYSRQ=y
+CONFIG_DEBUG_INFO=y
+CONFIG_DEBUG_INFO_DWARF5=y
+```
+
+The resulting kernel now supports:
+
+* Source-level debugging using GDB
+* KGDB-based kernel debugging
+* Serial-console-based debugger communication
+* DWARF5 debug information
+* Magic SysRq debugging features
+
+Kernel image generated successfully:
+
+```text
+arch/x86/boot/bzImage
+```
+
+with KGDB support compiled into the kernel.
+

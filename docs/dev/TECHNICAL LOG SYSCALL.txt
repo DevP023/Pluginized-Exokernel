@@ -1,0 +1,82 @@
+================================================================================
+TECHNICAL LOG: SYSCALL DEBUGGING OBSTACLES & ROOT-CAUSE ANALYSIS
+================================================================================
+
+1. TERMINAL JOB CONTROL DEADLOCK (THE ASYNC SIGSTOP TRAP)
+- Root Cause:
+  The eBPF kernel engine operates completely independent of user-space job 
+  managers. When it injects a SIGSTOP (signal 19) directly into the task structure 
+  at the raw system call entry gateway, the parent terminal shell is bypassed.
+- Mechanism:
+  The target application is running inside an active, foreground TTY session. 
+  When it gets repeatedly frozen at the kernel boundary by asymmetric signals 
+  that the shell did not coordinate, Linux terminal job control detects the 
+  unresponsive/erratic foreground process state.
+- Operational Impact:
+  The shell intervenes to protect terminal responsiveness. It forcefully 
+  suspends the binary ([1]+ Stopped ./math_app), pushes it out of the foreground 
+  context, and hands the terminal prompt back to the user. Once the shell masks 
+  and locks the process into a stopped background job state, the debugger's 
+  user-space os.kill(pid, SIGCONT) requests are rejected or blocked by the 
+  OS layer, resulting in a permanent control deadlock until manual 'fg' 
+  intervention occurs.
+
+2. THE SYSCALL STORM PARADOX (THE MICROSECOND RESUME LOOP)
+- Root Cause:
+  High-level language constructs (e.g., standard C library functions like 
+  printf() or scanf()) are non-atomic abstractions. A single high-level user 
+  instruction maps down to an exhaustive sequence of low-level, internal 
+  subsystem tasks within the kernel.
+- Mechanism:
+  To fulfill a basic action, the runtime environment must transparently verify 
+  file descriptors, map memory segments via sys_mmap, adjust the data segment 
+  boundary using sys_brk, and query terminal status attributes via sys_fstat. 
+  Because tracepoint:raw_syscalls:sys_enter intercepts *every single entry* to 
+  the kernel gateway globally, the eBPF engine traps all of this architectural 
+  infrastructure noise at native hardware speed.
+- Operational Impact:
+  When the developer presses 'c' to continue, the script issues a SIGCONT. The 
+  target binary wakes up, advances by exactly one microsecond to execute a 
+  single implicit memory allocation or state check, and instantly triggers the 
+  next sequential system call gateway. The eBPF code immediately drops another 
+  SIGSTOP. This creates a psychological "infinite loop" where the program is making 
+  technical progress, but it takes hundreds of manual keystrokes just to clear 
+  the setup routine of a single high-level code line.
+
+3. STREAM BUFFERING ARTIFACTS (THE USER-KERNEL STATE MISMATCH)
+- Root Cause:
+  Standard C libraries (libc) utilize dynamic input/output stream buffering by 
+  default to prevent the performance degradation of making frequent, tiny system 
+  calls to hardware storage devices or displays.
+- Mechanism:
+  Strings processed by printf() are cached inside memory blocks residing 
+  strictly within the user-space process context. These blocks are only flushed 
+  to Ring 0 under precise conditions: when the buffer capacity is completely 
+  saturated, when an explicit fflush() is triggered, or when a blocking input 
+  request like scanf() forces a synchronization boundary.
+- Operational Impact:
+  The eBPF script correctly registers and traps multiple raw, back-to-back 
+  sys_write (ID 1) system calls at the kernel gate as libc dumps its staging 
+  buffers. However, because the terminal emulator has not yet received or 
+  rendered the stream packets, the target terminal display remains entirely blank. 
+  This introduces a deceptive visual state mismatch where the debugger indicates 
+  intense execution activity, but the lack of visual confirmation makes the setup 
+  appear broken or frozen.
+
+4. GHOST PIDS AND LEFTOVER KERNEL MAP STATE
+- Root Cause:
+  Abrupt termination of the user-space Python orchestrator via Ctrl+C breaks the 
+  state synchronization loop required to properly tear down dynamic kernel infrastructure.
+- Mechanism:
+  The kernel-space BPF map components (such as target_pids hash maps) rely on 
+  explicit user-space script destructors to clean out their entry records, and 
+  frozen threads rely on a terminal exit handshake to resolve execution state.
+- Operational Impact:
+  If the debugger exits violently mid-run, active process tracking configurations 
+  remain persistently cached in Ring 0 memory structures. Simultaneously, the 
+  target application is frequently left abandoned in a permanently suspended 
+  background state. When restarting development, newly launched target binaries 
+  either hit collisions with stale, leftover map parameters—causing them to 
+  ignore new breakpoints entirely—or the debugger fails to bind because the 
+  previous application instance is still occupying system memory as a ghost process.
+================================================================================

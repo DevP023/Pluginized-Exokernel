@@ -1,0 +1,134 @@
+================================
+BTF (BPF TYPE FORMAT)
+================================
+
+BTF:
+- kernel type metadata format.
+
+Purpose:
+- describes kernel data structures/types.
+
+Contains:
+- structure layouts
+- field offsets
+- type information
+- symbol/type relationships
+
+Examples:
+- task_struct
+- sock
+- inode
+- file
+
+--------------------------------
+
+Important:
+BTF does NOT:
+- create hooks
+- trigger eBPF
+- define tracepoints
+
+Instead:
+- BTF helps eBPF understand kernel memory/data.
+
+--------------------------------
+
+Without BTF:
+Kernel memory = raw bytes.
+
+eBPF does not know:
+- field locations
+- structure layouts
+- offsets
+- types
+
+Result:
+- fragile hardcoded offsets
+- kernel-version incompatibility
+
+--------------------------------
+
+With BTF:
+eBPF can understand:
+- structure fields
+- field offsets
+- data types
+- memory layouts
+
+Example:
+task_struct.pid
+task_struct.comm
+
+--------------------------------
+
+Where BTF Fits:
+
+Kernel Event
+      ↓
+Hook Triggered
+      ↓
+eBPF Program Runs
+      ↓
+eBPF accesses kernel structures
+      ↓
+BTF provides type/layout metadata
+      ↓
+eBPF correctly interprets memory
+
+--------------------------------
+
+Main Difference:
+
+Hooks:
+- determine WHERE/WWHEN eBPF runs.
+
+BTF:
+- explains WHAT the accessed kernel data means.
+
+--------------------------------
+
+Why Tracee Needed BTF:
+Tracee accesses advanced kernel structures.
+
+Without BTF:
+- cannot reliably interpret kernel memory.
+
+Result:
+- missing BTF error.
+
+--------------------------------
+
+CO-RE:
+Compile Once Run Everywhere
+
+Problem:
+- kernel structures differ across versions.
+
+Solution:
+- BTF allows dynamic adaptation to local kernel layouts.
+
+Result:
+- portable eBPF programs.
+
+--------------------------------
+
+Without BTF:
+- manual kernel headers needed
+- hardcoded offsets
+- programs break across kernels
+
+With BTF:
+- portable modern eBPF tooling possible
+
+--------------------------------
+
+Main Mental Model:
+
+Hooks:
+- execution interception points.
+
+eBPF:
+- custom kernel-side logic.
+
+BTF:
+- blueprint describing kernel data structures.

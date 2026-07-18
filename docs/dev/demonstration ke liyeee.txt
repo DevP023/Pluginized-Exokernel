@@ -1,0 +1,137 @@
+demonstration ke liyeee
+========================================
+1. VERIFY CUSTOM KERNEL IS RUNNING
+========================================
+
+Command:
+uname -r
+
+Purpose:
+Show that the system is running the custom kernel and not Ubuntu's stock kernel.
+
+
+========================================
+2. SHOW SCHED_MY POLICY DEFINITION
+========================================
+
+Command:
+grep -n SCHED_MY include/uapi/linux/sched.h
+
+Purpose:
+Show that a new scheduler policy (SCHED_MY) was added to the kernel.
+
+
+========================================
+3. SHOW POLICY VALIDATION
+========================================
+
+Command:
+grep -n -A 5 "valid_policy" kernel/sched/sched.h
+
+Purpose:
+Show that Linux now recognizes SCHED_MY as a valid scheduling policy.
+
+
+========================================
+4. SHOW POLICY -> SCHEDULER CLASS MAPPING
+========================================
+
+Command:
+grep -n -B 2 -A 5 SCHED_MY kernel/sched/core.c
+
+Purpose:
+Show that SCHED_MY is mapped to my_sched_class.
+
+
+========================================
+5. SHOW CUSTOM SCHEDULER IMPLEMENTATION
+========================================
+
+Command:
+sed -n '1,120p' kernel/sched/my_sched.c
+
+Purpose:
+Show the scheduler callback functions:
+- enqueue_task_my
+- dequeue_task_my
+- pick_task_my
+- put_prev_task_my
+- set_next_task_my
+
+
+========================================
+6. SHOW PER-CPU RUNQUEUE USAGE
+========================================
+
+Command:
+grep -n my_queue kernel/sched/my_sched.c
+
+Purpose:
+Show that the scheduler uses rq->my_queue instead of a global queue.
+
+
+========================================
+7. SHOW RUNQUEUE INITIALIZATION
+========================================
+
+Command:
+grep -n -A 4 "init_dl_rq" kernel/sched/core.c
+
+Purpose:
+Show that every CPU's custom runqueue is initialized.
+
+
+========================================
+8. SHOW USERSPACE TEST PROGRAM
+========================================
+
+Command:
+cat ~/test_sched_my.c
+
+Purpose:
+Show the program that requests SCHED_MY using sched_setscheduler().
+
+
+========================================
+9. DEMONSTRATE SCHEDULER ACTIVATION
+========================================
+
+Terminal 1:
+
+dmesg -w
+
+Purpose:
+Monitor kernel messages.
+
+
+Terminal 2:
+
+sudo ~/test_sched_my
+
+Expected Output:
+
+sched_setscheduler returned 0
+running under SCHED_MY
+
+Purpose:
+Show that a userspace process successfully enters the custom scheduler.
+
+
+========================================
+10. SUMMARY FOR PROFESSOR
+========================================
+
+Achievements:
+
+1. Added new scheduler policy SCHED_MY.
+2. Added scheduler-specific task data.
+3. Added scheduler-specific per-CPU runqueue.
+4. Created custom scheduler class.
+5. Integrated scheduler into kernel build system.
+6. Integrated scheduler into scheduler class selection.
+7. Added policy validation support.
+8. Added scheduler priority syscall support.
+9. Built and booted custom Linux kernel.
+10. Successfully switched a userspace process into SCHED_MY.
+11. Verified execution under the custom scheduler.
+12. Currently debugging behavior after the first scheduling cycle.

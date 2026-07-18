@@ -1,0 +1,203 @@
+================================
+TRACEE EVENT ANALYSIS
+================================
+
+Tracee:
+- eBPF-based runtime security + tracing tool.
+- Hooks into kernel events/syscalls.
+- Converts low-level kernel activity into structured events.
+
+Flow:
+Kernel Event/Syscall
+        ↓
+eBPF Hook
+        ↓
+Tracee Analysis
+        ↓
+JSON Security Event
+
+--------------------------------
+
+This Event:
+- Event Name:
+  dynamic_code_loading
+
+Meaning:
+- Process changed memory permissions in a suspicious way.
+- Memory became executable dynamically.
+
+--------------------------------
+
+Key Process Info:
+"processName":"gnome-shell"
+
+Meaning:
+- Event triggered by GNOME desktop shell.
+- Not necessarily malware.
+
+--------------------------------
+
+Namespaces:
+- mountNamespace
+- pidNamespace
+
+Purpose:
+- isolate resources/processes.
+- heavily used in containers.
+
+Important:
+Same PID can exist in different namespaces.
+
+--------------------------------
+
+Key Syscall:
+"syscall":"mprotect"
+
+mprotect():
+- Linux syscall to change memory permissions.
+
+Permissions:
+- READ
+- WRITE
+- EXECUTE
+
+--------------------------------
+
+Important Argument:
+"prot":5
+
+Linux protection flags:
+1 = READ
+2 = WRITE
+4 = EXECUTE
+
+5 = 1 + 4
+  = READ + EXECUTE
+
+Meaning:
+- memory region became executable.
+
+--------------------------------
+
+"len":4096
+
+Meaning:
+- memory size changed = 4096 bytes.
+- equals one memory page.
+
+--------------------------------
+
+Why Executable Memory is Suspicious:
+Typical attack flow:
+1. allocate writable memory
+2. write malicious payload
+3. mark memory executable
+4. execute payload
+
+Used in:
+- shellcode
+- malware loaders
+- in-memory attacks
+- defense evasion
+
+--------------------------------
+
+Tracee Detection:
+"signatureName":
+Dynamic code loading detected
+
+Meaning:
+- Tracee recognized suspicious executable memory behavior.
+
+--------------------------------
+
+Security Category:
+"Category":"defense-evasion"
+
+Meaning:
+- possible stealthy execution behavior.
+
+--------------------------------
+
+MITRE ATT&CK Mapping:
+Technique:
+Software Packing
+
+Purpose:
+- classify attacker techniques.
+
+--------------------------------
+
+Important:
+This DOES NOT automatically mean malware.
+
+Legitimate software also uses executable memory:
+- JIT runtimes
+- browsers
+- JavaScript engines
+- JVM
+- GNOME components
+
+--------------------------------
+
+Connection to JIT:
+JIT compilers:
+- generate machine code during runtime.
+
+Process:
+1. allocate writable memory
+2. generate machine code
+3. switch memory to executable
+4. run generated code
+
+Therefore:
+JIT systems often trigger such alerts.
+
+--------------------------------
+
+How Tracee Likely Detected This:
+eBPF program attached to syscall hook
+                ↓
+kernel observed mprotect()
+                ↓
+Tracee analyzed flags
+                ↓
+matched suspicious pattern
+                ↓
+generated JSON event
+
+--------------------------------
+
+Key Learning:
+eBPF enables:
+- kernel-level observability
+- tracing
+- runtime security
+- syscall monitoring
+
+Without modifying applications.
+
+--------------------------------
+
+Important Terms:
+- Tracee
+- eBPF
+- syscall
+- mprotect
+- executable memory
+- JIT
+- namespaces
+- memory page
+- defense evasion
+- MITRE ATT&CK
+
+--------------------------------
+
+Main Idea To Remember:
+This Tracee event indicates:
+A process dynamically changed memory permissions
+to allow executable code in memory,
+which may indicate:
+- JIT compilation
+OR
+- malicious in-memory code execution.

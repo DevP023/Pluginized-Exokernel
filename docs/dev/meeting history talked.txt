@@ -1,0 +1,6 @@
+meeting history
+
+-talked about compiled and interpreted languages
+-hook points, btf
+-syscall by syscall breakpoint apply
+

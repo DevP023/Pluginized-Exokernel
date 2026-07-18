@@ -1,0 +1,64 @@
+
+GDB DEBUGGING FUNDAMENTALS
+
+
+Objective:
+Learn the basics of userspace debugging using GDB (compilation, navigation, 
+variable inspection, and stack traces).
+
+--------------------------------------------------------------------------------
+Step 1: Compiling for Debugging
+--------------------------------------------------------------------------------
+Command:
+gcc -g -O0 main.c -o machinery
+
+Understanding:
+- `-g`: Embeds debugging symbols (line numbers, variable names) so GDB can map 
+  machine code back to the source text.
+- `-O0`: Disables compiler optimizations. Prevents the compiler from reordering 
+  code or removing variables, ensuring execution matches the source line-by-line.
+
+--------------------------------------------------------------------------------
+Step 2: Starting GDB and Execution Control
+--------------------------------------------------------------------------------
+Commands:
+gdb ./machinery
+(gdb) break main
+(gdb) run
+(gdb) next
+(gdb) step
+
+Understanding:
+- `break main`: Sets a breakpoint at the start of `main()`.
+- `run`: Starts the program and freezes execution at the first breakpoint.
+- `next` (or `n`): Steps *over* a line or function call to the next line.
+- `step` (or `s`): Steps *into* a function call to debug its internal code.
+
+--------------------------------------------------------------------------------
+Step 3: Inspecting Variables and the Stack
+--------------------------------------------------------------------------------
+Commands:
+(gdb) print speed
+(gdb) display speed
+(gdb) backtrace
+
+Understanding:
+- `print` (or `p`): Checks the value of a variable at the current moment.
+- `display`: Automatically prints the variable's value after every step.
+- `backtrace` (or `bt`): Shows the call stack (the chain of functions that led 
+  to the current line). Frame #0 is the current function; frame #1 is the caller.
+
+--------------------------------------------------------------------------------
+Step 4: Runtime Boundary Discovery (libc Transition)
+--------------------------------------------------------------------------------
+Observed:
+Stepping past the final `return 0;` in `main()` triggered a warning about 
+missing files like `libc_start_call_main.h`.
+
+Understanding:
+`main()` is not the absolute beginning or end of a process. When `main()` exits, 
+it returns control to the C standard library (`libc`) startup routines for process 
+teardown. GDB tried to read the library source code, which is missing from the 
+local environment. Typing `continue` or `quit` safely exits this state.
+
+

@@ -1,0 +1,510 @@
+========================
+JIT COMPILERS
+========================
+
+Problem before JIT:
+- AOT (Ahead-of-Time) compilation:
+  Source -> Native machine code before execution
+- Fast execution but:
+  - platform dependent
+  - no runtime optimization knowledge
+  - recompilation needed for every platform
+
+Interpreters:
+- Execute code line-by-line / bytecode-by-bytecode
+- Portable and flexible
+- Slow because:
+  - instruction decoding repeated constantly
+  - dynamic type checks repeated
+  - runtime dispatch overhead
+
+Bytecode + VM:
+- Source -> Bytecode -> Virtual Machine
+- Portable but still slower than native code
+
+JIT (Just-In-Time) Compiler:
+- Compiles code DURING execution
+- Runtime detects "hot" frequently used code
+- Hot code compiled into native machine code
+
+Basic flow:
+Source
+ -> Bytecode
+ -> Interpreter starts execution
+ -> Runtime profiling
+ -> Hotspot detection
+ -> JIT compilation
+ -> Native optimized execution
+
+Hotspots:
+- Most programs spend most time in small sections of code
+- JIT optimizes only those hot sections
+
+Major JIT advantages:
+- Runtime profiling
+- Real branch behavior known
+- Real types known
+- Real execution patterns known
+
+Major optimizations:
+- Inline caching
+- Method inlining
+- Type specialization
+- Dead code elimination
+- Loop unrolling
+- Speculative optimization
+
+Speculative optimization:
+- JIT assumes certain behavior
+- Generates highly optimized code
+- If assumption breaks:
+  -> deoptimization
+  -> fallback to interpreter/slower code
+
+Examples:
+- JVM (HotSpot)
+- V8 (JavaScript)
+- .NET CLR
+- PyPy
+
+JIT drawbacks:
+- Warmup time
+- High RAM usage
+- Compilation overhead
+- Complexity
+- Executable memory security concerns
+
+Modern runtimes:
+Interpreter
+ -> Baseline JIT
+ -> Optimizing JIT
+
+Key idea:
+JIT combines:
+- portability
+- dynamic language flexibility
+- near-native speed
+
+==================================================
+LINUX NAMESPACES
+==================================================
+
+Purpose:
+- Isolate processes/resources without full virtual machines
+- Foundation of containers (Docker, Kubernetes)
+
+Without namespaces:
+- all processes share same:
+  - process table
+  - network interfaces
+  - filesystem
+  - hostname
+  - IPC resources
+
+Namespace idea:
+- Kernel gives different groups of processes different views of resources
+- Creates isolated "realities"
+
+Important:
+- Containers DO NOT have separate kernels
+- One Linux kernel shared by all containers
+
+Namespaces isolate views, not kernels.
+
+Types of namespaces:
+
+1. PID Namespace
+- Isolates process IDs
+- Container can think its process is PID 1
+- Processes only see processes inside namespace
+
+2. Mount Namespace
+- Isolates filesystem mount points
+- Containers get separate filesystem views
+
+3. Network Namespace
+- Isolates:
+  - IP addresses
+  - routing tables
+  - interfaces
+  - ports
+  - firewall rules
+
+4. UTS Namespace
+- Isolates hostname/domain name
+
+5. IPC Namespace
+- Isolates shared memory/message queues/semaphores
+
+6. User Namespace
+- Allows fake root inside container
+- Container root != host root
+
+7. Cgroups (related concept)
+- Limit:
+  - CPU
+  - RAM
+  - IO
+  - process counts
+
+Containers:
+- namespaces + cgroups + layered filesystems + networking
+
+Kernel internally:
+task_struct
+ -> pid_namespace
+ -> mount_namespace
+ -> net_namespace
+ etc.
+
+Key insight:
+Namespaces are controlled kernel lies:
+- multiple isolated realities
+- same underlying kernel
+
+Containers vs VMs:
+Containers:
+- shared kernel
+- lightweight
+- weaker isolation
+
+VMs:
+- separate guest kernel
+- heavier
+- stronger isolation
+
+==================================================
+MOUNTING
+==================================================
+
+Mounting:
+- Attaching a filesystem into Linux filesystem tree
+
+Linux uses ONE unified filesystem tree:
+/
+├── home
+├── media
+├── etc
+└── ...
+
+A mounted filesystem becomes accessible through a directory.
+
+Example:
+mount /dev/sdb1 /mnt/usb
+
+Meaning:
+- attach filesystem from /dev/sdb1 at /mnt/usb
+
+Important:
+- Mounting does NOT copy files
+- Mount point becomes doorway into another filesystem
+
+After mounting:
+- original contents of mount directory hidden underneath
+
+Unmount:
+umount /mnt/usb
+
+Purpose:
+- unify access to:
+  - disks
+  - USB drives
+  - network storage
+  - RAM filesystems
+  - kernel virtual filesystems
+
+Containers heavily use mount namespaces.
+
+==================================================
+FILESYSTEMS
+==================================================
+
+Filesystem:
+- Organizes storage into:
+  - files
+  - directories
+  - metadata
+  - permissions
+  - block mappings
+
+----------------------------------------
+ext4
+----------------------------------------
+
+- Common Linux disk filesystem
+- "Fourth Extended Filesystem"
+
+Features:
+- journaling
+- extents
+- large file support
+- reliability
+
+Journaling:
+- write planned metadata changes first
+- helps recover after crash
+
+Extents:
+- track contiguous ranges of blocks efficiently
+
+Persistent:
+- YES
+
+----------------------------------------
+NTFS
+----------------------------------------
+
+- Windows filesystem
+- "New Technology File System"
+
+Features:
+- journaling
+- ACL permissions
+- compression
+- encryption
+- quotas
+
+Persistent:
+- YES
+
+----------------------------------------
+tmpfs
+----------------------------------------
+
+- RAM-backed filesystem
+- temporary storage
+
+Used for:
+- /tmp
+- caches
+- shared memory
+- fast temporary files
+
+Features:
+- very fast
+- contents disappear after reboot
+- can use swap if needed
+
+Persistent:
+- NO
+
+----------------------------------------
+procfs
+----------------------------------------
+
+- Virtual kernel-generated filesystem
+- Mounted at /proc
+
+No real files stored on disk.
+
+Kernel dynamically generates contents.
+
+Examples:
+- /proc/cpuinfo
+- /proc/meminfo
+- /proc/<PID>
+
+Used for:
+- process introspection
+- kernel/system info
+
+Tools like:
+- ps
+- top
+- htop
+read procfs underneath.
+
+Persistent:
+- NO
+
+----------------------------------------
+VFS (Virtual Filesystem Switch)
+----------------------------------------
+
+Kernel abstraction layer.
+
+Makes:
+- ext4
+- NTFS
+- tmpfs
+- procfs
+
+all accessible through same APIs:
+- open()
+- read()
+- write()
+
+==================================================
+PROCESS MEMORY LAYOUT
+==================================================
+
+Modern processes use virtual memory:
+- each process gets isolated virtual address space
+
+Kernel + MMU + page tables create illusion.
+
+Typical layout:
+
+High Addresses
+┌──────────────────┐
+│ Kernel Space     │
+├──────────────────┤
+│ Stack            │
+├──────────────────┤
+│ mmap Area        │
+├──────────────────┤
+│ Heap             │
+├──────────────────┤
+│ BSS              │
+├──────────────────┤
+│ Data Segment     │
+├──────────────────┤
+│ Text Segment     │
+└──────────────────┘
+Low Addresses
+
+----------------------------------------
+Text Segment
+----------------------------------------
+
+- executable machine instructions
+- usually:
+  - read-only
+  - executable
+
+Contains compiled code.
+
+----------------------------------------
+Data Segment
+----------------------------------------
+
+- initialized global/static variables
+
+Example:
+int x = 5;
+
+----------------------------------------
+BSS Segment
+----------------------------------------
+
+- uninitialized global/static variables
+
+Example:
+int counter;
+
+Kernel initializes to zero.
+
+----------------------------------------
+Stack
+----------------------------------------
+
+Stores:
+- local variables
+- function calls
+- return addresses
+- saved registers
+
+Function call creates stack frame.
+
+Stack grows downward.
+
+Fast allocation/deallocation.
+
+Stack overflow:
+- too much recursion
+- stack exceeds limit
+
+----------------------------------------
+Heap
+----------------------------------------
+
+Dynamic runtime allocation.
+
+Example:
+malloc()
+
+Used for:
+- dynamic objects
+- linked lists
+- trees
+- runtime-sized allocations
+
+Characteristics:
+- flexible lifetime
+- manually managed in C
+- slower than stack
+
+Common heap bugs:
+- memory leaks
+- use-after-free
+- double free
+
+----------------------------------------
+mmap Region
+----------------------------------------
+
+Used for:
+- shared libraries
+- mapped files
+- shared memory
+- JIT code
+- anonymous mappings
+
+Shared libraries mapped into memory instead of copied.
+
+----------------------------------------
+Kernel Space
+----------------------------------------
+
+Reserved for kernel memory.
+
+User processes cannot directly access it.
+
+User mode:
+- applications
+
+Kernel mode:
+- operating system
+
+----------------------------------------
+Demand Paging
+----------------------------------------
+
+Memory allocated lazily.
+
+malloc(10GB)
+may succeed even without 10GB RAM.
+
+Physical pages assigned only when accessed.
+
+----------------------------------------
+/proc/<pid>/maps
+----------------------------------------
+
+Shows process memory layout:
+- stack
+- heap
+- libraries
+- mapped regions
+
+==================================================
+KEY BIG IDEAS
+==================================================
+
+JIT:
+- runtime optimization using real execution behavior
+
+Namespaces:
+- isolated kernel views creating containers
+
+Mounting:
+- attaching filesystems into unified directory tree
+
+Filesystems:
+- different storage abstractions exposed uniformly
+
+Virtual memory:
+- kernel-managed illusion of isolated memory space
+
+Unix philosophy:
+- everything exposed uniformly through files/interfaces

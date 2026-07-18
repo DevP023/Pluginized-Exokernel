@@ -1,0 +1,800 @@
+Assignment 2
+one cpu core can execute one thread at a time, the other threads wait in runqueue, there is one runqueue per CPU, the scheduler decides which thread will get the CPU after the current thread is done executing. 
+There are mainly 3 states a thread can be in:
+	1.Running
+	2.Ready(Runnable)
+	3.Blocked(Sleeping)
+		Blocked threads are removed from runqueue as they are waiting for something(I/O etc), hence, not ready
+
+once the blocked thread gets what is was waiting for, it is added to the runqueue again by an interrupt(for eg if it was waiting for an input from disk, after the input has been provided, the disk sends an interrupt to the cpu, ISR runs and then the thread is added to runqueue)
+
+Some events:
+	1.wakeup: Blocked thread becomes runnable
+	2.enqueue: task is inserted in runqueue
+
+tasks are not fully executed in one go, preemption occurs and kernel again gains control, scheduler runs, decides if the same task gets cpu or any other
+
+Now, struct task_struct{} is a data structure representing one thread
+	struct task_struct{} contains info about the thread 
+		PID
+			-Process ID
+		State
+			-state of the thread like running, blocked, ready
+		Priority
+			
+		sched_class
+			-which scheduler handles the task
+		Parent
+			-parent task
+			
+		sched_entity{}(contains scheduler specific information for eg fairness statistics for CFS, this is for CFS, similarly for rt, dl,etc)
+
+
+Essentially:
+task_struct
+
++------------------+
+| PID              |
+| State            |
+| Priority         |
+| sched_entity se  |
+| sched_rt_entity  |
+| sched_dl_entity  |
+| my_sched_entity  |
++------------------+
+task_struct
+│
+├── pid
+├── state
+├── parent
+├── sched_class
+│
+├── se     (CFS data)
+├── rt     (RT data)
+├── dl     (Deadline data)
+└── my     (Your scheduler data)
+
+there is a precedence in scheduler classes
+RT
+ ↓
+MY
+ ↓
+CFS
+ ↓
+IDLE
+the scheduler checks if there are any runnable threads belonging to RT, if yes then it makes the decision of picking the one RT thread out of many by using RT logic and picks one thread, if no, then it looks for my class and so on
+
+the rq(runqueue) contains the head of the linked list or the preferred data structure of the scheduler class (linked list for FIFO, rb tree for CFS) and the nodes contain the address of the next node like linked lists, the data structure is kept sorted from the start so when the time comes to pick the next process, the scheduler only has to pick the optimal value from the sorted data structure
+
+this is what a rq contains:
+CPU0 rq
+│
+├── RT Queue
+│
+├── MY Queue
+│
+├── CFS Queue
+│
+└── IDLE Info
+
+runqueue:
+-one rq per logical cpu
+rq
+│
+├── currently running task
+
+├── number of runnable tasks
+├── CFS state
+├── RT state
+├── scheduler statistics
+├── load-balancing info
+└── scheduler-class queues
+when a sleeping task wakes up, linux prefers to put the task back on the same CPU which was used by it earlier (CPU affinity) as it's cache may contain the previously stored code, data, stack. If it is put on any other CPU, it would have to reload everything and would be slower. But there has to be a balance between load balancing and cache locality, if the CPU with more AFFINITY is loaded by many other threads, the thread may be assigned to a CPU with lesser load. one thread is chosen by the scheduler from the runqueue and it is put in current task and removed from the runqueue
+
+struct sched_class{}: it contains the template of the schedulers, consisting of all the pointer functions that a scheduler uses like enqueueing dequeueing and picking next task
+
+struct list_head{}, a linked list is used but not used traditionally, it only contains the links and not the actual struct as if the structs became the actual nodes of the linked list only one previous-next pair wouldn't suffice because a task_struct can be a part of many linked lists, so schedulers use a specific linked list known as RUN_LIST which only contains the links to the structs, rq stores only the head of this list.
+
+linux uses a function "container_of(ptr, type(the part to find), member(what contains it))" to get task_struct from the list head
+
+______________________________________________________________________________________________________________________________________Actual Implementation
+
+Relevant files:
+kernel/sched/core.c
+kernel/sched/fair.c
+kernel/sched/rt.c
+kernel/sched/deadline.c
+kernel/sched/sched.h
+include/linux/sched.h
+
+# VM Setup
+
+Host System:
+Ubuntu 24.04.4 LTS
+Kernel: Linux 6.8.0
+CPU: Intel i7-7820HQ (8 logical CPUs)
+RAM: 7.6 GiB
+Free Disk: 261 GiB
+
+Installed:
+sudo apt update
+sudo apt install qemu-kvm virt-manager bridge-utils
+
+Issue:
+virt-manager showed:
+"Error: No active connection to install on"
+
+Investigation:
+Checked libvirt status:
+sudo systemctl status libvirtd
+
+Result:
+libvirtd was active and running.
+
+Checked user groups:
+groups
+
+Observed:
+User was not a member of:
+- libvirt
+- kvm
+
+Verified KVM device:
+ls -l /dev/kvm
+
+Result:
+KVM device present and kernel module loaded.
+
+Root Cause:
+Current user lacked permissions required to access the KVM/libvirt backend.
+
+Fix:
+sudo usermod -aG libvirt $USER
+sudo usermod -aG kvm $USER
+
+Post-Reboot Verification
+
+Verified group membership:
+
+groups
+
+Result:
+User successfully added to:
+- libvirt
+- kvm
+
+Verified virtualization backend:
+
+virsh list --all
+
+Result:
+libvirt communication working correctly.
+
+Verified KVM device:
+
+ls -l /dev/kvm
+
+Result:
+KVM device accessible and owned by root:kvm.
+
+Verified Virtual Machine Manager:
+
+virt-manager
+
+Result:
+Successfully connected to local QEMU/KVM instance.
+Virtualization environment ready for VM creation.
+
+Hardware Virtualization Verification
+
+Command:
+egrep -c '(vmx|svm)' /proc/cpuinfo
+
+Result:
+16
+
+Interpretation:
+Non-zero output indicates that hardware virtualization extensions are available and enabled. Since the system uses an Intel processor, the presence of VMX entries confirms that Intel VT-x virtualization support is active and can be utilized by KVM for hardware-accelerated virtual machines.
+
+Ubuntu Virtual Machine Installation
+
+Created Ubuntu 24.04 virtual machine using KVM/QEMU and virt-manager.
+
+Allocated:
+- 4 vCPUs
+- 4096 MB RAM
+- 50 GB virtual disk
+
+Encountered graphical issues during installer startup. Initial boot resulted in a black screen. Investigation revealed that the installer was failing to launch automatically. Adjusting the virtual video adapter from VirtIO to VGA allowed the graphical environment to load correctly.
+
+Result:
+Ubuntu 24.04 successfully installed and booted inside the virtual machine.
+
+Kernel Development Environment Setup
+
+Installed development dependencies:
+
+sudo apt install build-essential git bc bison flex \
+libssl-dev libelf-dev dwarves \
+libncurses-dev qemu-guest-agent
+
+Verified installation:
+
+gcc --version
+git --version
+make --version
+pahole --version
+
+Result:
+All required kernel build tools installed successfully.
+
+Created VM snapshot:
+
+Name:
+Fresh
+
+Kernel Source Acquisition
+
+Cloned Linux kernel source:
+
+git clone https://github.com/torvalds/linux.git
+
+Source directory:
+
+~/linux
+
+Purpose:
+Obtain Linux kernel source code required for custom scheduler implementation.
+
+Kernel Configuration and Initial Build
+
+Generated default kernel configuration:
+task_struct for Firefox
+
++------------------+
+| PID              |
+| State            |
+| Priority         |
+| sched_entity se  |
+| sched_rt_entity  |
+| sched_dl_entity  |
+| my_sched_entity  |
++------------------+
+make defconfig
+
+Performed full kernel build:
+
+make -j4
+
+Result:
+Kernel compiled successfully.
+
+Verified generated kernel image:
+
+arch/x86/boot/bzImage
+
+Purpose:
+Ensure development environment and toolchain are functioning correctly before modifying scheduler code.
+
+Scheduler Source Code Exploration
+
+Explored Linux scheduler subsystem located in:
+
+kernel/sched/
+
+Identified important files:
+
+- core.c
+- fair.c
+- rt.c
+- deadline.c
+- idle.c
+- sched.h
+
+Studied scheduler architecture and relationships between:
+
+- task_struct
+- rq (runqueue)
+- sched_class
+- sched_entity
+
+Understanding Gained:
+
+task_struct
+- Represents a process/thread.
+- Stores scheduler-specific information.
+
+rq (runqueue)
+- One runqueue exists per CPU.
+- Stores scheduler queues and scheduler state.
+
+sched_class
+- Scheduler interface implemented by each scheduler.
+- Contains function pointers such as:
+  - enqueue_task
+  - dequeue_task
+  - pick_task
+  - put_prev_task
+
+Scheduler Data Structure Investigation
+
+Located and inspected:
+
+struct rq
+struct sched_entity
+struct sched_rt_entity
+struct rt_rq
+DEFINE_SCHED_CLASS(rt)
+
+Observed that Linux separates scheduling information into:
+
+- Per-task scheduling entities
+- Per-CPU runqueues
+- Scheduler classes
+
+This architecture was used as the template for the custom scheduler design.
+
+Custom Scheduler Infrastructure
+
+Created scheduler source file:
+
+kernel/sched/my_sched.c
+
+Added scheduler source file to build system.
+
+Modified:
+
+kernel/sched/Makefile
+
+Added:
+
+obj-y += my_sched.o
+
+Purpose:
+Ensure custom scheduler source is compiled as part of the kernel build process.
+
+Per-Task Scheduler Data
+
+Modified:
+
+include/linux/sched.h
+
+Added:
+
+struct my_sched_entity {
+    struct list_head run_list;
+};
+
+Added to task_struct:
+
+struct my_sched_entity my;
+
+Purpose:
+Store scheduler-specific information for each task managed by the custom scheduler.
+
+Per-CPU Scheduler Queue
+
+Modified:
+
+kernel/sched/sched.h
+
+Added to struct rq:
+
+struct list_head my_queue;
+
+Purpose:
+Provide a FIFO runqueue for the custom scheduler on each CPU.
+
+Verification Build
+
+Performed incremental rebuild:
+
+make -j4
+
+Result:
+Kernel compiled successfully with all custom data structure modifications.
+
+Verification:
+No compilation errors occurred after adding:
+
+- struct my_sched_entity
+- task_struct.my
+- rq.my_queue
+
+Current Progress
+
+Completed:
+✓ Kernel source acquired
+✓ Kernel configured
+✓ Kernel builds successfully
+✓ Scheduler subsystem explored
+✓ Scheduler architecture understood
+✓ Custom scheduler source file created
+✓ Build system updated
+✓ Custom scheduler entity added
+✓ task_struct extended
+✓ rq extended
+✓ Kernel recompiles successfully
+
+
+work done til now:
+include/linux/sched.h
+    + struct my_sched_entity
+
+include/linux/sched.h
+    + task_struct.my
+
+kernel/sched/sched.h
+    + rq.my_queue
+
+kernel/sched/my_sched.c
+    exists
+
+kernel/sched/Makefile
+    builds my_sched.c
+Custom Scheduler Skeleton Implementation
+
+Objective:
+Integrate a new scheduler into the Linux scheduler framework and ensure the kernel recognizes it during compilation and linking.
+
+Created scheduler source file:
+
+kernel/sched/my_sched.c
+
+Purpose:
+Provide implementation file for the custom scheduler.
+
+Modified:
+
+kernel/sched/Makefile
+
+Added:
+
+obj-y += my_sched.o
+
+Purpose:
+Ensure my_sched.c is compiled as part of the kernel build.
+
+Created Scheduler Skeleton
+
+Implemented empty scheduler callbacks:
+
+static void enqueue_task_my(...)
+static bool dequeue_task_my(...)
+static struct task_struct *pick_task_my(...)
+static void put_prev_task_my(...)
+
+Purpose:
+Create the minimum scheduler interface required for integration with the Linux scheduler framework.
+
+Created scheduler class:
+
+DEFINE_SCHED_CLASS(my)
+
+Purpose:
+Register the custom scheduler with the kernel scheduler subsystem.
+
+Build Verification
+
+Command:
+
+make -j4
+
+Issue Encountered:
+
+error: 'enqueue_task_my' defined but not used
+error: 'dequeue_task_my' defined but not used
+error: 'pick_task_my' defined but not used
+error: 'put_prev_task_my' defined but not used
+
+Root Cause:
+Functions existed but were not connected to any scheduler class.
+
+Fix:
+Connected callbacks inside:
+
+DEFINE_SCHED_CLASS(my)
+
+Added:
+
+.enqueue_task = enqueue_task_my
+.dequeue_task = dequeue_task_my
+.pick_task = pick_task_my
+.put_prev_task = put_prev_task_my
+
+Result:
+Unused-function errors resolved.
+
+Scheduler API Compatibility Investigation
+
+Build Command:
+
+make -j4
+
+Issue Encountered:
+
+incompatible pointer type for pick_task
+
+Root Cause:
+Assignment instructions were based on an older kernel version.
+Linux 6.17 expects:
+
+struct task_struct *(*pick_task)(
+struct rq *,
+struct rq_flags *);
+
+instead of:
+
+struct task_struct *(*pick_task)(
+struct rq *);
+
+Fix:
+
+Changed:
+
+static struct task_struct *pick_task_my(struct rq *rq)
+
+to:
+
+static struct task_struct *pick_task_my(
+struct rq *rq,
+struct rq_flags *rf)
+
+Purpose:
+Match Linux 6.17 scheduler API.
+
+Result:
+Scheduler class compiled successfully.
+
+Scheduler Registration Investigation
+
+Build Command:
+
+make -j4
+
+Issue Encountered:
+
+ld: error: unplaced orphan section '__my_sched_class'
+
+Purpose of Investigation:
+Determine how Linux registers scheduler classes in linker order.
+
+Commands Used:
+
+grep -R "SCHED_DATA" include kernel
+
+grep -n -A 40 -B 5 "SCHED_DATA" 
+include/asm-generic/vmlinux.lds.h
+
+Understanding Gained:
+
+Linux scheduler classes are ordered through:
+
+SCHED_DATA
+
+Current order:
+
+stop_sched_class
+dl_sched_class
+rt_sched_class
+fair_sched_class
+ext_sched_class
+idle_sched_class
+
+Custom scheduler generated:
+
+__my_sched_class
+
+but linker script had no placement rule for it.
+
+Fix:
+
+Modified:
+
+include/asm-generic/vmlinux.lds.h
+
+Original:
+
+*(__rt_sched_class)
+*(__fair_sched_class)
+
+Changed To:
+
+*(__rt_sched_class)
+*(__my_sched_class)
+*(__fair_sched_class)
+
+Purpose:
+Register custom scheduler in scheduler-class ordering hierarchy.
+
+Issue Encountered During Fix:
+
+Linker produced:
+
+invalid character '*'
+syntax error
+
+Root Cause:
+A '' line-continuation character was accidentally removed from the SCHED_DATA macro.
+
+Fix:
+Restored missing '' character.
+
+Verification Command:
+
+grep -n "__my_sched_class" 
+include/asm-generic/vmlinux.lds.h
+
+Result:
+Custom scheduler successfully registered in linker ordering.
+
+Verification Build
+
+Command:
+
+make -j4
+
+Result:
+Kernel compiled successfully.
+
+Generated:
+
+arch/x86/boot/bzImage
+
+FIFO Scheduler Core Implementation
+
+Objective:
+Implement basic FIFO scheduling behaviour.
+
+Modified:
+
+kernel/sched/my_sched.c
+
+Added Global Queue
+
+Added:
+
+static LIST_HEAD(my_queue);
+
+Purpose:
+Create scheduler runqueue used by the custom scheduler.
+
+Commands Used:
+
+grep -n "list_add_tail" include/linux/list.h | head
+
+grep -n "list_first_entry" include/linux/list.h | head
+
+Purpose:
+Verify Linux linked-list helper functions available for queue implementation.
+
+Implemented enqueue_task_my()
+
+Added:
+
+list_add_tail(&p->my.run_list, &my_queue);
+
+Purpose:
+Insert runnable task at end of FIFO queue.
+
+Understanding:
+
+Before:
+
+HEAD -> A -> B
+
+After enqueue(C):
+
+HEAD -> A -> B -> C
+
+Implemented dequeue_task_my()
+
+Added:
+
+list_del(&p->my.run_list);
+
+Purpose:
+Remove task from FIFO queue when task exits, blocks, or is no longer runnable.
+
+Understanding:
+
+Before:
+
+HEAD -> A -> B -> C
+
+After dequeue(B):
+
+HEAD -> A -> C
+
+Implemented pick_task_my()
+
+Added:
+
+if (list_empty(&my_queue))
+return NULL;
+
+return list_first_entry(
+&my_queue,
+struct task_struct,
+my.run_list);
+
+Purpose:
+Select oldest runnable task in FIFO order.
+
+Understanding:
+
+Queue:
+
+HEAD -> A -> B -> C
+
+Result:
+
+pick_task_my()
+returns A
+
+which satisfies FIFO scheduling behaviour.
+
+Verification Build
+
+Command:
+
+make -j4
+
+Result:
+Kernel compiled successfully.
+
+Generated:
+
+arch/x86/boot/bzImage
+
+Current Understanding
+
+Scheduler Queue:
+
+static LIST_HEAD(my_queue)
+
+stores runnable tasks.
+
+Each task contributes:
+
+p->my.run_list
+
+as a linked-list node.
+
+Scheduler Operations:
+
+enqueue_task_my()
+Adds task to queue tail.
+
+dequeue_task_my()
+Removes task from queue.
+
+pick_task_my()
+Returns oldest task in queue.
+
+Current Status
+
+Completed:
+
+✓ Scheduler source integrated
+✓ Scheduler class registered
+✓ Scheduler linker registration completed
+✓ Scheduler API compatibility fixed
+✓ FIFO queue created
+✓ enqueue_task_my() implemented
+✓ dequeue_task_my() implemented
+✓ pick_task_my() implemented
+✓ Kernel compiles successfully
+
+Recommended Snapshot
+
+Name:
+
+fifo_scheduler_compiles
+
+Purpose:
+
+Restore point after successful implementation of FIFO scheduler core and successful kernel compilation.
+-implementation of breakpoint on a syscall
+-ghOSt pe eBPF
+-
