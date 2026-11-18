@@ -3,4 +3,6 @@ meeting history
 -talked about compiled and interpreted languages
 -hook points, btf
 -syscall by syscall breakpoint apply
-
+-stack trace using eBPF during execution
+-debug a faulty program using the eBPF debugger
+-find usecases for the debugger where we can use it efficiently

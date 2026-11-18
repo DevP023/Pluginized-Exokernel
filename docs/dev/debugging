@@ -1,0 +1,18 @@
+Problem
+The debugger intermittently failed to catch and attach to short-lived target binaries (such as buggy_app or math_app), allowing them to execute and terminate completely undetected. Meanwhile, attempts to achieve continuous tracking through aggressive, high-frequency polling from Python resulted in severe CPU spikes and unnecessary system overhead.
+
+Root Cause
+
+Python-Side Detection Lag: The debugger relied on a Python polling loop using a 0.2-second delay to search for running process IDs via the external pidof utility. Short-lived binaries completed and exited within milliseconds—long before the polling loop ticked or Python could register their existence.
+
+Subprocess Overhead: Invoking pidof via subprocess.check_output forced Linux to fork and execute a new subshell process every cycle. This introduced a 1 to 2 millisecond latency penalty per check, making user-space discovery inherently slower than the lifetime of quick execution tasks.
+
+PID Expiration and Re-run Mismatch: Each execution of a target binary spawned a fresh process with a brand-new PID, breaking static hash maps or delayed capture sequences.
+
+Solution
+
+Kernel-Level Auto-Registration: Integrated the sched:sched_process_exec tracepoint probe directly into the eBPF C code to intercept process creation events at the kernel level.
+
+Nanosecond Instruction-Zero Capture: As soon as any binary is executed, the eBPF kernel program inspects its process name (comm) and instantly populates the target_pids map if it matches target prefixes. This captures the process on instruction zero before its first syscall occurs.
+
+Eliminated User-Space Polling: Removed all external pidof calls, subshells, and heavy Python checks entirely. Introduced a minimal 0.001-second sleep inside the non-blocking trace-reading loop to keep idle CPU utilization near zero while preserving real-time responsiveness.
