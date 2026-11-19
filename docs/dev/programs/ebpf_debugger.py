@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
-from bcc import BPF
+import argparse
+import ctypes
 import os
 import signal
+import sys
 import time
-import ctypes
+from bcc import BPF
+
+# Parse CLI arguments dynamically (No hardcoding!)
+parser = argparse.ArgumentParser(description="eBPF Dynamic Syscall Debugger")
+parser.add_argument("targets", nargs="+", help="Target binary names to trace (e.g., math_app blocking_io_demo)")
+args = parser.parse_args()
 
 # Linux x86_64 Syscall Domain Classification Map
 SYSCALL_MAP = {
@@ -49,6 +56,8 @@ def decode_syscall_args(syscall_id, raw_args_hex):
         return f"oldfd: {a[0]}"
     elif syscall_id == 158:  # sys_arch_prctl
         return f"code: 0x{a[0]:x}, addr: 0x{a[1]:x}"
+    elif syscall_id == 219:  # sys_madvise
+        return f"addr: 0x{a[0]:x}, len: {a[1]}, advice: {a[2]}"
     elif syscall_id == 230:  # sys_clock_nanosleep
         clock_name = "CLOCK_REALTIME (0)" if a[0] == 0 else ("CLOCK_MONOTONIC (1)" if a[0] == 1 else f"CLOCK_ID ({a[0]})")
         return f"clock: {clock_name}, flags: {a[1]}, req_ptr: 0x{a[2]:x}"
@@ -58,83 +67,83 @@ def decode_syscall_args(syscall_id, raw_args_hex):
     return ", ".join([f"arg{i}=0x{a[i]:x}" for i in range(len(a))])
 
 
-# In-Kernel C Engine: Auto-registers target binaries & probes syscalls
-ebpf_c_code = """
+# Dynamically generate the C condition block based on CLI inputs
+match_conditions = []
+for target in args.targets:
+    basename = os.path.basename(target)[:15] # Linux comm limit is 15 chars
+    # Build a character-by-character match condition in C for robustness
+    char_checks = " && ".join([f"comm[{i}] == '{basename[i]}'" for i in range(len(basename))])
+    match_conditions.append(f"({char_checks})")
+
+combined_match_logic = " || ".join(match_conditions)
+
+# In-Kernel C Engine with injected dynamic matching logic
+ebpf_c_code = f"""
 #include <uapi/linux/ptrace.h>
 
 BPF_HASH(target_pids, u32, u32);
 BPF_HASH(main_reached, u32, u8);
-struct read_info_t {
+struct read_info_t {{
     u64 buf_ptr;
-};
+}};
 
 BPF_HASH(active_reads, u64, struct read_info_t);
 BPF_STACK_TRACE(user_stacks, 1024);
 BPF_STACK_TRACE(kernel_stacks, 1024);
 
 // Uprobe Gate: Triggers when program enters glibc's main start wrapper
-int trace_main_entry(struct pt_regs *ctx) {
+int trace_main_entry(struct pt_regs *ctx) {{
     u32 pid = bpf_get_current_pid_tgid() >> 32;
-    if (target_pids.lookup(&pid) != NULL) {
+    if (target_pids.lookup(&pid) != NULL) {{
         u8 val = 1;
         main_reached.update(&pid, &val);
-    }
+    }}
     return 0;
-}
+}}
 
 // Kernel Event: Fires when any new process is executed
-TRACEPOINT_PROBE(sched, sched_process_exec) {
+TRACEPOINT_PROBE(sched, sched_process_exec) {{
     char comm[16];
     bpf_get_current_comm(&comm, sizeof(comm));
 
-    // Match target binary names: "buggy_app", "math_app", "blocking_io_demo", "invalid_pointer_demo"
-    if ((comm[0] == 'b' && comm[1] == 'u' && comm[2] == 'g') ||
-        (comm[0] == 'm' && comm[1] == 'a' && comm[2] == 't') ||
-        (comm[0] == 'b' && comm[1] == 'l' && comm[2] == 'o') ||
-        (comm[0] == 'i' && comm[1] == 'n' && comm[2] == 'v') ||
-        (comm[0] == 'f' && comm[1] == 'i' && comm[2] == 'l') ||
-        (comm[0] == 'd' && comm[1] == 'y' && comm[2] == 'n')){
-        
+    // Automatically injected match logic from Python CLI arguments
+    if ({combined_match_logic}) {{
         u32 pid = bpf_get_current_pid_tgid() >> 32;
         u32 val = 1;
         target_pids.update(&pid, &val);
         bpf_trace_printk("AUTO_ATTACH:PID:%d:COMM|%s\\n", pid, comm);
-    }
+    }}
     return 0;
-}
+}}
 
-TRACEPOINT_PROBE(raw_syscalls, sys_enter) {
+TRACEPOINT_PROBE(raw_syscalls, sys_enter) {{
     u32 pid = bpf_get_current_pid_tgid() >> 32;
     if (target_pids.lookup(&pid) == NULL) return 0;
-
-    // Suppress dynamic loader / glibc startup syscalls before main()
     if (main_reached.lookup(&pid) == NULL) return 0;
 
     u64 syscall_id = args->id;
 
     // 1. Streaming Trace: sys_write (Output)
-    if (syscall_id == 1) {
+    if (syscall_id == 1) {{
         int fd = (int)args->args[0];
         u64 buf_ptr = (u64)args->args[1];
         u64 count = (u64)args->args[2];
-        char buf[64] = {};
+        char buf[64] = {{}};
         bpf_probe_read_user_str(&buf, sizeof(buf), (void *)buf_ptr);
 
-        // Split into <= 3 conversion specifiers per call to satisfy kernel bpf_trace_printk limit
         bpf_trace_printk("WRITE_META:PID:%d:FD:%d:PTR:0x%llx\\n", pid, fd, buf_ptr);
         bpf_trace_printk("WRITE_CNT:PID:%d:CNT:%llu\\n", pid, count);
         bpf_trace_printk("WRITE_STR:PID:%d:STR|%s\\n", pid, buf);
-    }
+    }}
     // 2. Streaming Trace: sys_read (Input) - No SIGSTOP
-    else if (syscall_id == 0) {
-    u64 tid = bpf_get_current_pid_tgid() & 0xFFFFFFFF;
-    struct read_info_t info = {};
-    info.buf_ptr = args->args[1];
-
-    active_reads.update(&tid, &info);
-}
+    else if (syscall_id == 0) {{
+        u64 tid = bpf_get_current_pid_tgid() & 0xFFFFFFFF;
+        struct read_info_t info = {{}};
+        info.buf_ptr = args->args[1];
+        active_reads.update(&tid, &info);
+    }}
     // 3. Interactive Breakpoint Gate for ALL other syscalls
-    else {
+    else {{
         u64 a0 = args->args[0];
         u64 a1 = args->args[1];
         u64 a2 = args->args[2];
@@ -152,11 +161,11 @@ TRACEPOINT_PROBE(raw_syscalls, sys_enter) {
         bpf_send_signal(19); // SIGSTOP process
         
         bpf_trace_printk("OTHER_GATE:PID:%d:ID:%llu:USID:%d\\n", pid, syscall_id, ustack_id);
-    }
+    }}
     return 0;
-}
+}}
 
-TRACEPOINT_PROBE(raw_syscalls, sys_exit) {
+TRACEPOINT_PROBE(raw_syscalls, sys_exit) {{
     u64 pid_tgid = bpf_get_current_pid_tgid();
     u32 pid = pid_tgid >> 32;
     u64 tid = pid_tgid & 0xFFFFFFFF;
@@ -167,37 +176,26 @@ TRACEPOINT_PROBE(raw_syscalls, sys_exit) {
     struct read_info_t *info = active_reads.lookup(&tid);
     if (info == NULL) return 0;
 
-    // Only process read() syscall exits (ID 0 on x86-64).
     if (args->id != 0) return 0;
 
     long ret = args->ret;
-
-    // A positive return value is the number of bytes actually read.
-    if (ret > 0) {
-        char buf[64] = {};
+    if (ret > 0) {{
+        char buf[64] = {{}};
         u32 len = ret < sizeof(buf) ? ret : sizeof(buf);
 
-        if (bpf_probe_read_user(&buf, len,
-                                (void *)info->buf_ptr) == 0) {
-            bpf_trace_printk(
-                "READ_GATE:PID:%d:LEN:%d:STR|%s\\n",
-                pid, len, buf
-            );
-        } else {
-            bpf_trace_printk(
-                "READ_GATE_ERROR:PID:%d:USER_COPY_FAILED\\n",
-                pid
-            );
-        }
-    }
+        if (bpf_probe_read_user(&buf, len, (void *)info->buf_ptr) == 0) {{
+            bpf_trace_printk("READ_GATE:PID:%d:LEN:%d:STR|%s\\n", pid, len, buf);
+        }} else {{
+            bpf_trace_printk("READ_GATE_ERROR:PID:%d:USER_COPY_FAILED\\n", pid);
+        }}
+    }}
 
-    // ret == 0 means EOF; ret < 0 means an error.
     active_reads.delete(&tid);
     return 0;
-}
+}}
 """
 
-print("[*] Initializing Full I/O Inspector Debugger with Kernel Auto-Attach...")
+print(f"[*] Initializing eBPF Debugger for targets: {args.targets}...")
 b = BPF(text=ebpf_c_code)
 
 # Hook glibc entry wrapper to gate tracing until main() execution begins
@@ -205,9 +203,9 @@ try:
     b.attach_uprobe(name="c", sym="__libc_start_main", fn_name="trace_main_entry")
     print("[*] Attached __libc_start_main uprobe filter (skipping startup overhead)...")
 except Exception as e:
-    print(f"[!] Warning: Could not attach uprobe filter ({e}). Startup syscalls will not be skipped.")
+    print(f"[!] Warning: Could not attach uprobe filter ({e}).")
 
-print("[*] Listening for process execution ('blocking_io_demo' / 'invalid_pointer_demo' / 'buggy_app' / 'math_app')...\n")
+print("[*] Listening for process execution...\n")
 
 write_cache = {}
 arg_cache = {}
@@ -217,7 +215,7 @@ try:
         try:
             (task, pid, cpu, flags, ts, msg) = b.trace_fields(nonblocking=True)
             if not msg:
-                time.sleep(0.001)  # Lowers idle CPU consumption
+                time.sleep(0.001)
                 continue
 
             if b"AUTO_ATTACH" in msg:
