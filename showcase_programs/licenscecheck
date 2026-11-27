@@ -1,0 +1,61 @@
+dev@Jatt-da-laptop:~/Documents/capstone/showcase_programs$ echo wrongkey | strace =f ./dyn_licensecheck
+strace: Cannot find executable '=f'
+dev@Jatt-da-laptop:~/Documents/capstone/showcase_programs$ echo wrongkey | strace -f ./dyn_licensecheck
+execve("./dyn_licensecheck", ["./dyn_licensecheck"], 0x7ffd1c1fa7a8 /* 52 vars */) = 0
+brk(NULL)                               = 0x5b6806010000
+mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7c1205950000
+access("/etc/ld.so.preload", R_OK)      = -1 ENOENT (No such file or directory)
+openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+fstat(3, {st_mode=S_IFREG|0644, st_size=97131, ...}) = 0
+mmap(NULL, 97131, PROT_READ, MAP_PRIVATE, 3, 0) = 0x7c1205938000
+close(3)                                = 0
+openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3
+read(3, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\220\243\2\0\0\0\0\0"..., 832) = 832
+pread64(3, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0"..., 784, 64) = 784
+fstat(3, {st_mode=S_IFREG|0755, st_size=2129424, ...}) = 0
+pread64(3, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0"..., 784, 64) = 784
+mmap(NULL, 2174352, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 3, 0) = 0x7c1205600000
+mmap(0x7c1205628000, 1609728, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3, 0x28000) = 0x7c1205628000
+mmap(0x7c12057b1000, 323584, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3, 0x1b1000) = 0x7c12057b1000
+mmap(0x7c1205800000, 24576, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3, 0x1ff000) = 0x7c1205800000
+mmap(0x7c1205806000, 52624, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x7c1205806000
+close(3)                                = 0
+mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7c1205935000
+arch_prctl(ARCH_SET_FS, 0x7c1205935740) = 0
+set_tid_address(0x7c1205935a10)         = 11102
+set_robust_list(0x7c1205935a20, 24)     = 0
+rseq(0x7c1205936060, 0x20, 0, 0x53053053) = 0
+mprotect(0x7c1205800000, 16384, PROT_READ) = 0
+mprotect(0x5b67db23d000, 4096, PROT_READ) = 0
+mprotect(0x7c1205990000, 8192, PROT_READ) = 0
+prlimit64(0, RLIMIT_STACK, NULL, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0
+munmap(0x7c1205938000, 97131)           = 0
+fstat(1, {st_mode=S_IFCHR|0620, st_rdev=makedev(0x88, 0), ...}) = 0
+getrandom("\x5f\x10\x97\x73\xba\x98\x1e\x79", 8, GRND_NONBLOCK) = 8
+brk(NULL)                               = 0x5b6806010000
+brk(0x5b6806031000)                     = 0x5b6806031000
+write(1, "[VaultGuard] performing integrit"..., 44[VaultGuard] performing integrity checks...
+) = 44
+openat(AT_FDCWD, "/proc/self/status", O_RDONLY) = 3
+fstat(3, {st_mode=S_IFREG|0444, st_size=0, ...}) = 0
+read(3, "Name:\tdyn_licensechec\nUmask:\t000"..., 1024) = 1024
+read(3, "able\nSpeculationIndirectBranch:\t"..., 1024) = 524
+read(3, "", 1024)                       = 0
+close(3)                                = 0
+write(1, "[VaultGuard] Integrity check fai"..., 58[VaultGuard] Integrity check failed (code 0x01). Exiting.
+) = 58
+exit_group(1)                           = ?
++++ exited with 1 +++
+dev@Jatt-da-laptop:~/Documents/capstone/showcase_programs$ gdb -batch -ex run --args ./dyn_licensecheck 
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+[VaultGuard] performing integrity checks...
+[VaultGuard] Integrity check failed (code 0x01). Exiting.
+[Inferior 1 (process 11197) exited with code 01]
+

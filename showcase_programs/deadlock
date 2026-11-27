@@ -1,0 +1,239 @@
+sudo python3 ebpf_debugger_1.py dyn_deadlock --mode=breakpoint
+[*] Initializing eBPF Debugger for targets: ['dyn_deadlock']... (mode: breakpoint)
+[*] Attached __libc_start_main uprobe filter (skipping startup overhead)...
+[*] Listening for process execution...
+
+[+] Kernel caught execution of 'dyn_deadlock'! Auto-registered PID: 10355
+
+[!] Breakpoint Hit via SIGSTOP -> sys_5 (ID 5)
+    Subsystem : [General System Call] | Target PID: 10355
+    Arguments : arg0=0x1, arg1=0x7ffc9647f8b0, arg2=0x7b14da802ee0, arg3=0x7ffc9647f7c0, arg4=0x0, arg5=0x7b14da8d3380
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_318 (ID 318)
+    Subsystem : [General System Call] | Target PID: 10355
+    Arguments : arg0=0x7b14da80b178, arg1=0x8, arg2=0x1, arg3=0x7ffc9647f7c0, arg4=0x0, arg5=0x7b14da8d3380
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_brk (ID 12)
+    Subsystem : [Heap Allocation] | Target PID: 10355
+    Arguments : brk_addr: 0x0
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_brk (ID 12)
+    Subsystem : [Heap Allocation] | Target PID: 10355
+    Arguments : brk_addr: 0x64dadbab3000
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_13 (ID 13)
+    Subsystem : [General System Call] | Target PID: 10355
+    Arguments : arg0=0x21, arg1=0x7ffc9647f7e0, arg2=0x0, arg3=0x8, arg4=0x0, arg5=0x410
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_rt_sigprocmask (ID 14)
+    Subsystem : [Signal Mask Operations] | Target PID: 10355
+    Arguments : how: 1, set: 0x7ffc9647f9a8, oldset: 0x0, sigsetsize: 8
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_mmap (ID 9)
+    Subsystem : [Memory Mapping] | Target PID: 10355
+    Arguments : addr: 0x0, len: 8392704, prot: 0x0, flags: 0x20022, fd: 4294967295
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_mprotect (ID 10)
+    Subsystem : [Memory Protection] | Target PID: 10355
+    Arguments : addr: 0x7b14d9e00000, len: 8388608, prot: 0x3
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_rt_sigprocmask (ID 14)
+    Subsystem : [Signal Mask Operations] | Target PID: 10355
+    Arguments : how: 0, set: 0x7b14da7d6e70, oldset: 0x7ffc9647f998, sigsetsize: 8
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[TRACE - Output] sys_write (ID 1)
+    Target PID: 10355 | STDOUT (1) | 64 bytes
+    Buffer Ptr: 0x64dadba922a0
+    Payload   : "dyn_deadlock: starting two threads that will deadlock in ~1s..."
+
+[*] Traced (never signal-gated) -> sys_clone3 (ID 435)
+    Subsystem : [Process/Thread Creation] | Target PID: 10355
+    Arguments : clone_args_ptr: 0x7ffc9647f890, size: 88
+
+[!] Breakpoint Hit via SIGSTOP -> sys_rt_sigprocmask (ID 14)
+    Subsystem : [Signal Mask Operations] | Target PID: 10355
+    Arguments : how: 2, set: 0x7ffc9647f998, oldset: 0x0, sigsetsize: 8
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_rseq (ID 334)
+    Subsystem : [Restartable Sequences] | Target PID: 10355
+    Arguments : arg0=0x7b14da5fffe0, arg1=0x20, arg2=0x0, arg3=0x53053053, arg4=0x0, arg5=0x7b14da904440
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_mmap (ID 9)
+    Subsystem : [Memory Mapping] | Target PID: 10355
+    Arguments : addr: 0x0, len: 8392704, prot: 0x0, flags: 0x20022, fd: 4294967295
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_mprotect (ID 10)
+    Subsystem : [Memory Protection] | Target PID: 10355
+    Arguments : addr: 0x7b14d95ff000, len: 8388608, prot: 0x3
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_set_robust_list (ID 273)
+    Subsystem : [Futex Robust List] | Target PID: 10355
+    Arguments : arg0=0x7b14da5ff9a0, arg1=0x18, arg2=0x0, arg3=0x53053053, arg4=0x0, arg5=0x7b14da904440
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_rt_sigprocmask (ID 14)
+    Subsystem : [Signal Mask Operations] | Target PID: 10355
+    Arguments : how: 2, set: 0x7b14da5fffb0, oldset: 0x0, sigsetsize: 8
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_clock_nanosleep (ID 230)
+    Subsystem : [Clocks & Time] | Target PID: 10355
+    Arguments : clock: CLOCK_REALTIME (0), flags: 0, req_ptr: 0x7b14da5fee70
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_madvise (ID 219)
+    Subsystem : [Memory Advice] | Target PID: 10355
+    Arguments : addr: 0x0, len: 0, advice: 135329493282416
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_rt_sigprocmask (ID 14)
+    Subsystem : [Signal Mask Operations] | Target PID: 10355
+    Arguments : how: 0, set: 0x7b14da7d6e70, oldset: 0x7ffc9647f998, sigsetsize: 8
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[*] Traced (never signal-gated) -> sys_clone3 (ID 435)
+    Subsystem : [Process/Thread Creation] | Target PID: 10355
+    Arguments : clone_args_ptr: 0x7ffc9647f890, size: 88
+
+[!] Breakpoint Hit via SIGSTOP -> sys_futex (ID 202)
+    Subsystem : [Futex / Thread Contention] | Target PID: 10355
+    Arguments : uaddr: 0x7b14da5ff990, op: FUTEX_WAIT_BITSET, val: 10384
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: bt
+
+--- User-Space Stack Trace (PID 10355) ---
+  #0  0x00007b14da698e51 in __GI___futex_abstimed_wait_cancelable64+0xe1 [libc.so.6]
+  #1  0x00007b14da69e883 in __pthread_clockjoin_ex+0x133 [libc.so.6]
+  #2  0x000064da9c4823b2 in main+0x75 [dyn_deadlock]
+  #3  0x00007b14da62a1ca in __libc_start_call_main+0x7a [libc.so.6]
+  #4  0x00007b14da62a28b in __libc_start_main_impl+0x8b [libc.so.6]
+  #5  0x000064da9c482165 in _start+0x25 [dyn_deadlock]
+--------------------------------------------
+
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+
+[!] Breakpoint Hit via SIGSTOP -> sys_clock_nanosleep (ID 230)
+    Subsystem : [Clocks & Time] | Target PID: 10355
+    Arguments : clock: CLOCK_REALTIME (0), flags: 0, req_ptr: 0x7b14d9dfde70
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+[*] Process 10355 completed execution.
+
+[!] Breakpoint Hit via SIGSTOP -> sys_rseq (ID 334)
+    Subsystem : [Restartable Sequences] | Target PID: 10355
+    Arguments : arg0=0x7b14d9dfefe0, arg1=0x20, arg2=0x0, arg3=0x53053053, arg4=0x75, arg5=0x0
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+[*] Process 10355 completed execution.
+
+[!] Breakpoint Hit via SIGSTOP -> sys_set_robust_list (ID 273)
+    Subsystem : [Futex Robust List] | Target PID: 10355
+    Arguments : arg0=0x7b14d9dfe9a0, arg1=0x18, arg2=0x0, arg3=0x53053053, arg4=0x75, arg5=0x0
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+[*] Process 10355 completed execution.
+
+[!] Breakpoint Hit via SIGSTOP -> sys_rt_sigprocmask (ID 14)
+    Subsystem : [Signal Mask Operations] | Target PID: 10355
+    Arguments : how: 2, set: 0x7b14d9dfefb0, oldset: 0x0, sigsetsize: 8
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+[*] Process 10355 completed execution.
+
+[!] Breakpoint Hit via SIGSTOP -> sys_madvise (ID 219)
+    Subsystem : [Memory Advice] | Target PID: 10355
+    Arguments : addr: 0x0, len: 0, advice: 135329484889712
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+[*] Process 10355 completed execution.
+
+[!] Breakpoint Hit via SIGSTOP -> sys_rt_sigprocmask (ID 14)
+    Subsystem : [Signal Mask Operations] | Target PID: 10355
+    Arguments : how: 2, set: 0x7ffc9647f998, oldset: 0x0, sigsetsize: 8
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+[*] Process 10355 completed execution.
+
+[!] Breakpoint Hit via SIGSTOP -> sys_futex (ID 202)
+    Subsystem : [Futex / Thread Contention] | Target PID: 10355
+    Arguments : uaddr: 0x7b14da5ff990, op: FUTEX_WAIT_BITSET, val: 10384
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+[*] Process 10355 completed execution.
+
+[!] Breakpoint Hit via SIGSTOP -> sys_futex (ID 202)
+    Subsystem : [Futex / Thread Contention] | Target PID: 10355
+    Arguments : uaddr: 0x7b14da5ff990, op: FUTEX_WAIT_BITSET, val: 10384
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: bt
+
+--- User-Space Stack Trace (PID 10355) ---
+  #0  0x00007b14da698e51 in __GI___futex_abstimed_wait_cancelable64+0xe1 [libc.so.6]
+  #1  0x00007b14da69e883 in __pthread_clockjoin_ex+0x133 [libc.so.6]
+  #2  0x000064da9c4823b2 in main+0x75 [dyn_deadlock]
+  #3  0x00007b14da62a1ca in __libc_start_call_main+0x7a [libc.so.6]
+  #4  0x00007b14da62a28b in __libc_start_main_impl+0x8b [libc.so.6]
+  #5  0x000064da9c482165 in _start+0x25 [dyn_deadlock]
+--------------------------------------------
+
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+[*] Process 10355 completed execution.
+
+[!] Breakpoint Hit via SIGSTOP -> sys_rt_sigprocmask (ID 14)
+    Subsystem : [Signal Mask Operations] | Target PID: 10355
+    Arguments : how: 0, set: 0x7b14da5fffb0, oldset: 0x0, sigsetsize: 8
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+[*] Process 10355 completed execution.
+
+[!] Breakpoint Hit via SIGSTOP -> sys_28 (ID 28)
+    Subsystem : [General System Call] | Target PID: 10355
+    Arguments : arg0=0x7b14d9dff000, arg1=0x7fb000, arg2=0x4, arg3=0x8, arg4=0x7b14da5ff6c0, arg5=0x0
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+[*] Process 10355 completed execution.
+
+[!] Breakpoint Hit via SIGSTOP -> sys_60 (ID 60)
+    Subsystem : [General System Call] | Target PID: 10355
+    Arguments : arg0=0x0, arg1=0x800000, arg2=0x3c, arg3=0x8, arg4=0xca, arg5=0x0
+syscall_gate(10355)> [c] Continue | [bt] User Backtrace | [kbt] Kernel Backtrace: c
+[*] Process 10355 completed execution.
+
+[TRACE - Output] sys_write (ID 1)
+    Target PID: 10355 | STDOUT (1) | 35 bytes
+    Buffer Ptr: 0x64dadba922a0
+    Payload   : "thread1: holds A, waiting for B..."
+
+[TRACE - Output] sys_write (ID 1)
+    Target PID: 10355 | STDOUT (1) | 32 bytes
+    Buffer Ptr: 0x64dadba922a0
+    Payload   : "thread1: got both (unreachable)"
+
+[TRACE - Output] sys_write (ID 1)
+    Target PID: 10355 | STDOUT (1) | 35 bytes
+    Buffer Ptr: 0x64dadba922a0
+    Payload   : "thread2: holds B, waiting for A..."
+
+[FREQUENCY SUMMARY] PID 10355 -- syscalls by count
+    Syscall               Subsystem                          Count
+    sys_rt_sigprocmask    Signal Mask Operations                 8
+    sys_write             I/O Write Operation                    4
+    sys_futex             Futex / Thread Contention              3
+    sys_rseq              Restartable Sequences                  2
+    sys_mmap              Memory Mapping                         2
+    sys_clock_nanosleep   Clocks & Time                          2
+    sys_clone3            Process/Thread Creation                2
+    sys_mprotect          Memory Protection                      2
+    sys_set_robust_list   Futex Robust List                      2
+    sys_brk               Heap Allocation                        2
+    sys_madvise           Memory Advice                          2
+    sys_5                 General System Call                    1
+    sys_318               General System Call                    1
+    sys_13                General System Call                    1
+    sys_28                General System Call                    1
+    sys_60                General System Call                    1
+    --------------------------------------------------------------
+    TOTAL                                                       36
+
