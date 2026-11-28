@@ -304,6 +304,16 @@ ebpf_c_code = f"""
 
 BPF_HASH(target_pids, u32, u32);
 BPF_HASH(main_reached, u32, u8);
+
+// --- Fork-following (Use Case: packers/anti-debug loaders that reach the
+// real payload via fork()+manual entry-point jump instead of execve(), e.g.
+// Kiteshield's "userland exec" -- sched_process_exec never fires for that
+// child, so it would otherwise never be traced). tid -> clone() flags,
+// recorded at sys_enter and consumed at sys_exit of the same clone/clone3
+// call, purely to tell a new PROCESS (fork) from a new THREAD (CLONE_THREAD),
+// which must not be added to target_pids as if it were a separate process.
+BPF_HASH(fork_flags, u64, u64);
+#define CLONE_THREAD_FLAG 0x00010000ULL
 struct read_info_t {{
     u64 buf_ptr;
 }};
@@ -407,10 +417,30 @@ TRACEPOINT_PROBE(sched, sched_process_exec) {{
 TRACEPOINT_PROBE(raw_syscalls, sys_enter) {{
     u32 pid = bpf_get_current_pid_tgid() >> 32;
     if (target_pids.lookup(&pid) == NULL) return 0;
-    if (main_reached.lookup(&pid) == NULL) return 0;
 
     u64 syscall_id = args->id;
     u64 tid_f = bpf_get_current_pid_tgid() & 0xFFFFFFFF;
+
+    // Fork-following, part 1/2: remember this clone()/clone3() call's flags so
+    // sys_exit can tell whether it created a new process or just a thread.
+    // fork()/vfork() need no entry here -- they can never set CLONE_THREAD.
+    // Deliberately placed BEFORE the main_reached gate below: a freestanding
+    // loader with no libc (e.g. a packer's userland-exec stub) never reaches
+    // __libc_start_main and so never sets main_reached for itself, but it can
+    // still fork() the real payload, and that fork must not be missed just
+    // because the forking process itself has no "main" to reach.
+    if (syscall_id == 56 || syscall_id == 435) {{   // clone, clone3
+        u64 flags = 0;
+        if (syscall_id == 56) {{
+            flags = (u64)args->args[0];   // raw clone(): flags is arg0 (not the libc wrapper's order)
+        }} else {{
+            // clone3: arg0 points to struct clone_args, whose first u64 field is flags
+            bpf_probe_read_user(&flags, sizeof(flags), (void *)args->args[0]);
+        }}
+        fork_flags.update(&tid_f, &flags);
+    }}
+
+    if (main_reached.lookup(&pid) == NULL) return 0;
 
     // Frequency tracking: count this syscall for this pid, every time, regardless of branch below.
     // Using the explicit lookup_or_try_init + manual increment pattern (the same idiom BCC's
@@ -505,6 +535,30 @@ TRACEPOINT_PROBE(raw_syscalls, sys_exit) {{
     u64 tid = pid_tgid & 0xFFFFFFFF;
 
     if (target_pids.lookup(&pid) == NULL) return 0;
+
+    // Fork-following, part 2/2: a successful clone/fork/vfork/clone3 that did
+    // NOT set CLONE_THREAD created a brand-new process (new tgid == its
+    // return value here). Start tracking it immediately -- before the child
+    // has run a single instruction of its own -- so that when it later hits
+    // the __libc_start_main uprobe (or, for a process with no libc, never
+    // does, and simply isn't traced past this point), it is already a known
+    // target and tracing can begin for it too. Deliberately placed BEFORE the
+    // main_reached gate below, for the same reason as in sys_enter: the
+    // forking process (e.g. a freestanding packer loader) may never set
+    // main_reached for itself.
+    if (args->id == 56 || args->id == 57 || args->id == 58 || args->id == 435) {{
+        u64 flags = 0;
+        u64 *pf = fork_flags.lookup(&tid);
+        if (pf) {{ flags = *pf; fork_flags.delete(&tid); }}
+        long fret = args->ret;
+        if (fret > 0 && !(flags & CLONE_THREAD_FLAG)) {{
+            u32 child_pid = (u32)fret;
+            u32 val = 1;
+            target_pids.update(&child_pid, &val);
+            bpf_trace_printk("FORK_FOLLOW:PARENT:%d:CHILD:%d\\n", pid, child_pid);
+        }}
+    }}
+
     if (main_reached.lookup(&pid) == NULL) return 0;
 
     // --- Latency check: applies to every syscall, not just read() ---
@@ -855,6 +909,12 @@ try:
                 attached_pid = int(parts[2])
                 app_name = msg.split(b":COMM|")[1].decode('utf-8', errors='ignore').strip()
                 print(f"[+] Kernel caught execution of '{app_name}'! Auto-registered PID: {attached_pid}")
+
+            elif b"FORK_FOLLOW" in msg:
+                parts = msg.split(b":")
+                parent_pid, child_pid = int(parts[2]), int(parts[4])
+                print(f"[+] PID {parent_pid} forked a new process -> following child PID {child_pid} too "
+                      f"(not a pthread: no CLONE_THREAD)")
 
             elif b"WRITE_META" in msg:
                 parts = msg.split(b":")
